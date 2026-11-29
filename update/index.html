@@ -288,6 +288,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .extab{border-collapse:collapse;width:100%;min-width:100%;background:#fff;font-size:13px}.extab th,.extab td{border:1px solid #CBD6E2;padding:3px;text-align:center}.extab th{background:#EEF3F0;font-size:13px;padding:6px 3px}
 .extab td.exd{min-width:118px;text-align:left}.extab td.exd input{width:100%;font:inherit;font-size:12.5px;border:1px solid #CBD6E2;border-radius:8px;padding:5px 4px;background:#fff}.extab td.exd small{display:block;font-size:11.5px;color:var(--mute);padding:1px 2px}
 .exc{width:100%;min-width:62px;min-height:44px;border:0;border-radius:8px;background:#F6F8FA;font:inherit;font-size:12px;font-weight:600;color:var(--ink);padding:3px;line-height:1.25}.exc.on{background:#E3F4EA;color:#17663F}.exc .plus{color:#9AA8B8;font-size:18px}
+.splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
 .pfopt.on{border-color:#1E7F4F;background:#EEF8F2}.pfopt .grow{display:flex;flex-direction:column;gap:2px;min-width:0}.pfopt b{font-size:14px}.pfs{font-size:17px;color:#24364F}
@@ -409,7 +410,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '8.7';
+const WEB_VERSION = '8.8';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -4353,6 +4354,7 @@ function exView(){
       <button class="btn big solid full" data-ex-admit ${pick.length ? '' : 'disabled'}>${ic('doc', 18)} ${bn(pick.length)}টি প্রবেশপত্র প্রিন্ট</button>
       ${noPh.length ? `<details class="exph"><summary>ছবি নেই এমন ${bn(noPh.length)} জন — চাপ দিয়ে ছবি যোগ করুন</summary><div class="list" style="margin-top:6px">${noPh.filter(s => acls === 'all' || s.cls === acls).map(s => `<button class="mem tap" data-stu="${s.id}">${avatar(s.id, s.name, '#D23F74', 34)}<span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(s.name)}</span><span class="t2">${PS_CLS[s.cls]} শ্রেণি · রোল ${esc(bn(s.roll || '–'))}</span></span></button>`).join('')}</div></details>` : ''}
       <p class="hint">ছবি নেওয়া হয় শিক্ষার্থীর প্রোফাইল থেকে। ছবি না থাকলে প্রবেশপত্রে ছবির ফাঁকা ঘর থাকবে, সেখানে ছবি আঠা দিয়ে লাগানো যাবে।</p></div>
+    ${cls.length ? spCard(e) : ''}
     <div class="row2"><button class="btn" data-ex-new>+ নতুন পরীক্ষা</button><button class="btn danger" data-ex-del="${e.id}">এই পরীক্ষা মুছুন</button></div>`;
 }
 function exCellSheet(rid, cls){
@@ -4422,6 +4424,77 @@ function exAdmitDoc(e, list){
   for (let i = 0; i < list.length; i += per) pages.push(`<div class="pg">${list.slice(i, i + per).map(card).join('')}</div>`);
   return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>প্রবেশপত্র</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}ol.ru{list-style-type:bengali}</style></head><body>${pages.join('')}</body></html>`;
 }
+/* ---------- সিট প্ল্যান ----------
+   e.seat = {rooms:[{id, name, benches, per}], mix:1}
+   Students of the exam's classes are seated bench by bench; with "mix" on, classes take turns so that
+   neighbours on a bench are from different classes. */
+const spRoot = e => { if (!e.seat || !Array.isArray(e.seat.rooms)) e.seat = {rooms:[{id:uid(), name:'কক্ষ নং ১', benches:10, per:2}], mix:1}; return e.seat; };
+const spCap = e => spRoot(e).rooms.reduce((a, r) => a + (r.benches || 0) * (r.per || 0), 0);
+function spAssign(e){
+  const S = spRoot(e), lists = e.classes.map(c => sortedStudents(c)).filter(l => l.length), seq = [];
+  if (S.mix) { const q = lists.map(l => l.slice()); while (q.some(l => l.length)) q.forEach(l => { if (l.length) seq.push(l.shift()); }); }
+  else lists.forEach(l => seq.push(...l));
+  const rooms = []; let i = 0;
+  S.rooms.forEach(r => { const benches = [];
+    for (let b = 0; b < (r.benches || 0); b++) { const seats = []; for (let k = 0; k < (r.per || 0); k++) seats.push(seq[i++] || null); benches.push(seats); }
+    rooms.push({r, benches, n:benches.flat().filter(Boolean).length}); });
+  return {rooms, left:seq.slice(i), total:seq.length};
+}
+function spCard(e){
+  const S = spRoot(e), cap = spCap(e), tot = e.classes.reduce((a, c) => a + sortedStudents(c).length, 0), short = tot - cap;
+  return `<div class="card" style="gap:10px"><b style="font-size:15px">সিট প্ল্যান</b>
+    <div class="splist">${S.rooms.map((r, i) => `<div class="sprow"><input class="psin" data-sp-in="${r.id}|name" value="${esc(r.name)}" maxlength="30" aria-label="কক্ষের নাম">
+      <label><input class="psin" inputmode="numeric" maxlength="3" data-sp-in="${r.id}|benches" value="${bn(r.benches)}" aria-label="বেঞ্চ সংখ্যা"><small>বেঞ্চ</small></label>
+      <label><input class="psin" inputmode="numeric" maxlength="1" data-sp-in="${r.id}|per" value="${bn(r.per)}" aria-label="প্রতি বেঞ্চে আসন"><small>জন/বেঞ্চ</small></label>
+      <button class="exx" data-sp-del="${r.id}" aria-label="কক্ষ মুছুন" ${S.rooms.length < 2 ? 'disabled' : ''}>✕</button></div>`).join('')}</div>
+    <button class="btn full" data-sp-add>+ কক্ষ যোগ করুন</button>
+    <div class="sumrow">${pill('শিক্ষার্থী ' + bn(tot) + ' জন', '#1F4E8C', '#E6EFFA')}${pill('আসন ' + bn(cap) + 'টি', '#17663F', '#E3F4EA')}${short > 0 ? pill(bn(short) + ' জনের আসন কম', '#B42318', '#FDE8E6') : ''}</div>
+    <button class="pfopt${S.mix ? ' on' : ''}" data-sp-mix role="switch" aria-checked="${!!S.mix}" style="padding:8px 12px"><span class="pfr" aria-hidden="true"></span><span class="grow"><b>শ্রেণি মিলিয়ে বসান</b><span class="t2" style="font-size:12px">এক বেঞ্চে পাশাপাশি ভিন্ন শ্রেণির শিক্ষার্থী বসবে</span></span></button>
+    <div class="row2"><button class="btn" data-sp-print="plan" ${tot ? '' : 'disabled'}>${ic('doc', 18)} কক্ষভিত্তিক সিট প্ল্যান</button><button class="btn" data-sp-print="door" ${tot ? '' : 'disabled'}>${ic('doc', 18)} দরজার তালিকা</button></div>
+    <button class="btn full" data-sp-print="tag" ${tot ? '' : 'disabled'}>${ic('doc', 18)} বেঞ্চে লাগানোর আসন-কার্ড</button>
+    <p class="hint">পরীক্ষার শ্রেণিগুলোর শিক্ষার্থীরা রোল অনুযায়ী বেঞ্চে বসে। আসন কম হলে কক্ষ বা বেঞ্চ বাড়ান।</p></div>`;
+}
+function spDoc(e, what){
+  const A = spAssign(e), T = DB.teacher, title = `${esc(e.name)} ${esc(bn(e.year))}`;
+  const css = `@page{size:A4 portrait;margin:10mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}
+  .h{text-align:center;margin-bottom:8px}.s{font-size:19px;font-weight:700}.i{font-size:13px}.t{display:inline-block;margin-top:4px;font-size:15px;font-weight:700;border:2px solid #000;border-radius:6px;padding:1px 12px}
+  .room{break-after:page;page-break-after:always}.room:last-child{break-after:auto;page-break-after:auto}
+  .board{text-align:center;border:2px solid #000;font-weight:700;padding:4px;margin:6px 25% 10px;font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}.bench{border:1.8px solid #000;border-radius:4px;break-inside:avoid}.bench .bn{font-size:12.5px;font-weight:700;background:#E6E6E6;padding:1px 5px;border-bottom:1.2px solid #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .seats{display:grid}.seat{padding:5px 6px;font-size:13px;line-height:1.35;min-height:42px;border-right:1.2px dashed #000}.seat:last-child{border-right:0}.seat b{display:block;font-size:14px}
+  table{width:100%;border-collapse:collapse;border:2px solid #000}th,td{border:1.3px solid #000;padding:6px;text-align:center;font-size:14px}th{background:#E6E6E6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tags{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.tag{border:1.6px dashed #000;padding:3mm;text-align:center;break-inside:avoid;height:28mm;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}.tag b{font-size:14px}.tag span{font-size:12px}.tag .r{font-size:20px;font-weight:700}`;
+  const head = sub => `<div class="h"><div class="s">${esc(T.school || '')}</div><div class="i">${title}</div><div class="t">${sub}</div></div>`;
+  const who = s => s ? `<b>${esc(s.name)}</b>${CLASS_NAME[s.cls]}, রোল ${esc(bn(s.roll || ''))}` : '<span style="color:#888">— ফাঁকা —</span>';
+  let body;
+  if (what === 'plan') body = A.rooms.filter(x => x.n).map(({r, benches, n}) => `<div class="room">${head('সিট প্ল্যান — ' + esc(r.name))}
+      <div class="board">বোর্ড / পরিদর্শকের টেবিল</div>
+      <div class="grid">${benches.map((seats, b) => seats.some(Boolean) ? `<div class="bench"><div class="bn">বেঞ্চ ${bn(b + 1)}</div><div class="seats" style="grid-template-columns:repeat(${seats.length},1fr)">${seats.map(s => `<div class="seat">${who(s)}</div>`).join('')}</div></div>` : '').join('')}</div>
+      <div class="i" style="margin-top:8px">এই কক্ষে মোট ${bn(n)} জন · ${e.classes.map(c => { const k = benches.flat().filter(s => s && s.cls === c).length; return k ? `${CLASS_NAME[c]} ${bn(k)} জন` : ''; }).filter(Boolean).join(', ')}</div></div>`).join('');
+  else if (what === 'door') body = A.rooms.filter(x => x.n).map(({r, benches}) => { const all = benches.flat().filter(Boolean);
+      return `<div class="room">${head('পরীক্ষার্থীদের আসন বিন্যাস')}<div style="text-align:center;font-size:30px;font-weight:700;margin:14px 0">${esc(r.name)}</div>
+      <table><tr><th>শ্রেণি</th><th>রোল নম্বর</th><th>মোট</th></tr>${e.classes.map(c => { const rl = all.filter(s => s.cls === c).map(s => s.roll || ''); return rl.length ? `<tr><td>${CLASS_NAME[c]}</td><td style="text-align:left">${esc(bn(rl.join(', ')))}</td><td>${bn(rl.length)} জন</td></tr>` : ''; }).join('')}</table></div>`; }).join('');
+  else body = head('আসন-কার্ড') + `<div class="tags">${A.rooms.flatMap(({r, benches}) => benches.flatMap((seats, b) => seats.filter(Boolean).map(s => `<div class="tag"><b>${esc(s.name)}</b><span>${CLASS_NAME[s.cls]}</span><span class="r">রোল ${esc(bn(s.roll || ''))}</span><span>${esc(r.name)} · বেঞ্চ ${bn(b + 1)}</span></div>`))).join('')}</div>`;
+  if (A.left.length) body += `<div style="margin-top:10px;font-size:13px;color:#B42318">আসন না পাওয়া: ${A.left.map(s => `${esc(s.name)} (${PS_CLS[s.cls]}, রোল ${esc(bn(s.roll || ''))})`).join(', ')}</div>`;
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>সিট প্ল্যান</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>${body}</body></html>`;
+}
+function spClick(ds){
+  const e = exCur(); if (!e) return; const S = spRoot(e);
+  if ('spAdd' in ds) { const l = S.rooms[S.rooms.length - 1] || {benches:10, per:2}; S.rooms.push({id:uid(), name:`কক্ষ নং ${bn(S.rooms.length + 1)}`, benches:l.benches, per:l.per}); save(); return render(); }
+  if (ds.spDel) { if (S.rooms.length > 1) S.rooms = S.rooms.filter(r => r.id !== ds.spDel); save(); return render(); }
+  if ('spMix' in ds) { S.mix = S.mix ? 0 : 1; save(); return render(); }
+  if (ds.spPrint) { const A = spAssign(e); if (A.left.length) toast(`${bn(A.left.length)} জনের আসন হয়নি — কক্ষ বা বেঞ্চ বাড়ান`, 4000);
+    return printDoc('সিট প্ল্যান', spDoc(e, ds.spPrint)); }
+}
+function bindSeat(){
+  const e = exCur(); if (!e) return; const S = spRoot(e); let tm;
+  document.querySelectorAll('[data-sp-in]').forEach(el => el.addEventListener('input', () => {
+    const [id, k] = el.dataset.spIn.split('|'), r = S.rooms.find(x => x.id === id); if (!r) return;
+    r[k] = k === 'name' ? el.value : Math.max(0, Math.min(k === 'per' ? 6 : 200, parseInt(toEn(el.value)) || 0)); save();
+    if (k !== 'name') { clearTimeout(tm); tm = setTimeout(() => { const a = el.dataset.spIn; render(); const b = document.querySelector(`[data-sp-in="${a}"]`); if (b) { b.focus(); try { b.setSelectionRange(b.value.length, b.value.length); } catch(_) {} } }, 800); }
+  }));
+}
+
 function exClick(ds){
   const R = exRoot(), U = exState();
   if ('exNew' in ds) { exNew(); toast('নতুন পরীক্ষার রুটিন খোলা হয়েছে'); return render(); }
@@ -4449,7 +4522,7 @@ function exClick(ds){
   }
 }
 function bindExam(){
-  const e = exCur(); if (!e) return;
+  const e = exCur(); if (!e) return; bindSeat();
   const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, () => fn(el)); };
   let t;
   on('exName', 'input', el => { e.name = el.value; clearTimeout(t); t = setTimeout(save, 400); });
@@ -5644,6 +5717,7 @@ document.addEventListener('click', e => {
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
   if (ds.rtpart) { UI.rtPart = ds.rtpart; window.scrollTo(0, 0); return render(); }
   if (Object.keys(ds).some(k => /^ex[A-Z]/.test(k))) return exClick(ds);
+  if (Object.keys(ds).some(k => /^sp[A-Z]/.test(k))) return spClick(ds);
   if (Object.keys(ds).some(k => /^rs[A-Z]/.test(k))) return rtSetupClick(ds);
   if ('back' in ds) { if (history.length > 1) history.back(); else go('home'); return; }
   // committee
