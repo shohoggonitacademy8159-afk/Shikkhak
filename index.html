@@ -288,6 +288,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .extab{border-collapse:collapse;width:100%;min-width:100%;background:#fff;font-size:13px}.extab th,.extab td{border:1px solid #CBD6E2;padding:3px;text-align:center}.extab th{background:#EEF3F0;font-size:13px;padding:6px 3px}
 .extab td.exd{min-width:118px;text-align:left}.extab td.exd input{width:100%;font:inherit;font-size:12.5px;border:1px solid #CBD6E2;border-radius:8px;padding:5px 4px;background:#fff}.extab td.exd small{display:block;font-size:11.5px;color:var(--mute);padding:1px 2px}
 .exc{width:100%;min-width:62px;min-height:44px;border:0;border-radius:8px;background:#F6F8FA;font:inherit;font-size:12px;font-weight:600;color:var(--ink);padding:3px;line-height:1.25}.exc.on{background:#E3F4EA;color:#17663F}.exc .plus{color:#9AA8B8;font-size:18px}
+.tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
@@ -410,7 +411,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.0';
+const WEB_VERSION = '9.1';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -4464,8 +4465,8 @@ function tgCard(){
   return `<div class="card" style="gap:10px"><b style="font-size:15px">আসন-কার্ড</b>
     <div class="chips" role="tablist"><button class="${G.cls === 'all' ? 'on' : ''}" data-tg-cls="all">সকল শিক্ষার্থী</button>${cl.map(([k]) => `<button class="${G.cls === k ? 'on' : ''}" data-tg-cls="${k}">${CLASS_NAME[k]}</button>`).join('')}</div>
     <div><b style="font-size:13.5px">প্রতি পাতায় কয়টি কার্ড</b><div class="rtpick" style="grid-template-columns:repeat(6,1fr);margin-top:6px">${Object.keys(TG_PP).map(k => `<button class="${+k === G.pp ? 'on' : ''}" data-tg-pp="${k}">${bn(k)}</button>`).join('')}</div></div>
-    <button class="pfopt${G.photo ? ' on' : ''}" data-tg-photo role="switch" aria-checked="${!!G.photo}" style="padding:8px 12px"><span class="pfr" aria-hidden="true"></span><span class="grow"><b>ছবিসহ কার্ড</b><span class="t2" style="font-size:12px">শিক্ষার্থীর প্রোফাইলের ছবি কার্ডে বসবে; ছবি না থাকলে ফাঁকা ঘর</span></span></button>
-    <div class="sumrow">${pill('কার্ড ' + bn(n) + 'টি', '#17663F', '#E3F4EA')}${pill(bn(pages) + ' পাতা', '#1F4E8C', '#E6EFFA')}${G.photo ? pill('ছবি নেই ' + bn(tgList().filter(s => !PHOTOS[s.id]).length), '#B42318', '#FDE8E6') : ''}</div>
+    <button class="tgchk${G.photo ? ' on' : ''}" data-tg-photo role="checkbox" aria-checked="${!!G.photo}"><span class="pschk${G.photo ? ' on' : ''}" aria-hidden="true">${G.photo ? '✓' : ''}</span><span class="grow"><b>${G.photo ? 'ছবি সহ' : 'ছবি ছাড়া'}</b><span class="t2" style="font-size:12px">টিক দিলে ছবি সহ, টিক না দিলে ছবি ছাড়া কার্ড হবে</span></span></button>
+    <div class="sumrow">${pill('কার্ড ' + bn(n) + 'টি', '#17663F', '#E3F4EA')}${pill(bn(pages) + ' পাতা', '#1F4E8C', '#E6EFFA')}${G.photo ? pill('ছবি সহ', '#0F766E', '#E0F2EF') + pill('ছবি নেই ' + bn(tgList().filter(s => !PHOTOS[s.id]).length), '#B42318', '#FDE8E6') : ''}</div>
     <button class="btn big solid full" data-tg-print ${n ? '' : 'disabled'}>${ic('doc', 18)} ${bn(n)}টি আসন-কার্ড প্রিন্ট</button>
     <p class="hint">প্রতিটি কার্ডে শিক্ষার্থীর নাম, শ্রেণি ও রোল থাকে। শ্রেণি অনুযায়ী রোলের ক্রমে সাজানো।</p></div>`;
 }
