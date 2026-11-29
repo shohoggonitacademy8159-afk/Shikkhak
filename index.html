@@ -411,7 +411,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.1';
+const WEB_VERSION = '9.2';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -4471,13 +4471,13 @@ function tgCard(){
     <p class="hint">প্রতিটি কার্ডে শিক্ষার্থীর নাম, শ্রেণি ও রোল থাকে। শ্রেণি অনুযায়ী রোলের ক্রমে সাজানো।</p></div>`;
 }
 function tgDoc(list, pp, photo){
-  const [c, r] = TG_PP[pp] || TG_PP[12], h = (272 - (r - 1) * 4) / r, w = (190 - (c - 1) * 4) / c, f = Math.min(h / 6, w / 10), tall = h > w * 0.85, ph = tall ? Math.min(h * 0.5, w * 0.6 / 0.8) : Math.min(h - 6, w * 0.42 / 0.8), pw = ph * 0.8;
+  const [c, r] = TG_PP[pp] || TG_PP[12], h = (272 - (r - 1) * 4) / r, w = (190 - (c - 1) * 4) / c, f = Math.min(h / 6, w / 10), tall = false, ph = Math.min(h * 0.7, w * 0.28 / 0.8), pw = ph * 0.8;
   const css = `@page{size:A4 portrait;margin:10mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}
   .pg{display:grid;grid-template-columns:repeat(${c},1fr);grid-auto-rows:${h.toFixed(1)}mm;gap:4mm;height:272mm;overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
   .tag{border:1.8px dashed #000;border-radius:3mm;text-align:center;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2mm;overflow:hidden}
   .nm{font-size:${f.toFixed(2)}mm;font-weight:700;line-height:1.25}.cl{font-size:${(f * 0.8).toFixed(2)}mm;line-height:1.3;margin-top:${(f * .25).toFixed(2)}mm}.rl{font-size:${(f * 1.4).toFixed(2)}mm;font-weight:700;line-height:1.2;margin-top:${(f * .25).toFixed(2)}mm}
   .tag.tp{flex-direction:${tall ? 'column' : 'row'};gap:${tall ? 1.5 : 2.5}mm;justify-content:center;text-align:${tall ? 'center' : 'left'}}.tp .ph{width:${pw.toFixed(1)}mm;height:${ph.toFixed(1)}mm;flex:none;border:1.2px solid #000;display:flex;align-items:center;justify-content:center;font-size:${(f * .6).toFixed(2)}mm;overflow:hidden}.tp .ph img{width:100%;height:100%;object-fit:cover}.tp .tx{${tall ? '' : 'flex:1;'}min-width:0}
-  .tp .nm{font-size:${(f * .85).toFixed(2)}mm}.tp .rl{font-size:${(f * 1.2).toFixed(2)}mm}`;
+  .tp .nm{font-size:${(f * .9).toFixed(2)}mm}.tp .cl{font-size:${(f * .75).toFixed(2)}mm}.tp .rl{font-size:${(f * 1.25).toFixed(2)}mm}`;
   const txt = s => `<div class="nm">${esc(s.name)}</div><div class="cl">${CLASS_NAME[s.cls]}</div><div class="rl">রোল: ${esc(bn(s.roll || ''))}</div>`;
   const card = s => photo ? `<div class="tag tp"><div class="ph">${PHOTOS[s.id] ? `<img src="${PHOTOS[s.id]}" alt="">` : '<span>ছবি</span>'}</div><div class="tx">${txt(s)}</div></div>` : `<div class="tag">${txt(s)}</div>`;
   const pages = []; for (let i = 0; i < list.length; i += pp) pages.push(`<div class="pg">${list.slice(i, i + pp).map(card).join('')}</div>`);
