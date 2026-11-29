@@ -410,7 +410,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '8.8';
+const WEB_VERSION = '8.9';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -4451,8 +4451,32 @@ function spCard(e){
     <div class="sumrow">${pill('শিক্ষার্থী ' + bn(tot) + ' জন', '#1F4E8C', '#E6EFFA')}${pill('আসন ' + bn(cap) + 'টি', '#17663F', '#E3F4EA')}${short > 0 ? pill(bn(short) + ' জনের আসন কম', '#B42318', '#FDE8E6') : ''}</div>
     <button class="pfopt${S.mix ? ' on' : ''}" data-sp-mix role="switch" aria-checked="${!!S.mix}" style="padding:8px 12px"><span class="pfr" aria-hidden="true"></span><span class="grow"><b>শ্রেণি মিলিয়ে বসান</b><span class="t2" style="font-size:12px">এক বেঞ্চে পাশাপাশি ভিন্ন শ্রেণির শিক্ষার্থী বসবে</span></span></button>
     <div class="row2"><button class="btn" data-sp-print="plan" ${tot ? '' : 'disabled'}>${ic('doc', 18)} কক্ষভিত্তিক সিট প্ল্যান</button><button class="btn" data-sp-print="door" ${tot ? '' : 'disabled'}>${ic('doc', 18)} দরজার তালিকা</button></div>
-    <button class="btn full" data-sp-print="tag" ${tot ? '' : 'disabled'}>${ic('doc', 18)} বেঞ্চে লাগানোর আসন-কার্ড</button>
-    <p class="hint">পরীক্ষার শ্রেণিগুলোর শিক্ষার্থীরা রোল অনুযায়ী বেঞ্চে বসে। আসন কম হলে কক্ষ বা বেঞ্চ বাড়ান।</p></div>`;
+    <p class="hint">পরীক্ষার শ্রেণিগুলোর শিক্ষার্থীরা রোল অনুযায়ী বেঞ্চে বসে। আসন কম হলে কক্ষ বা বেঞ্চ বাড়ান।</p></div>
+    ${tgCard()}`;
+}
+/* আসন-কার্ড: নাম, শ্রেণি ও রোল — সব শিক্ষার্থী বা বাছাই করা শ্রেণি, প্রতি পাতায় কয়টি তা বাছাই করা যায় */
+const TG_PP = {4:[2,2], 6:[2,3], 8:[2,4], 10:[2,5], 12:[3,4], 15:[3,5], 18:[3,6], 21:[3,7], 24:[4,6], 30:[5,6], 40:[5,8]};
+const tgState = () => { DB.tagCfg = DB.tagCfg || {pp:12, cls:'all'}; return DB.tagCfg; };
+const tgList = () => { const G = tgState(); return (G.cls === 'all' ? classesWithStudents().map(c => c[0]) : [G.cls]).flatMap(c => sortedStudents(c)); };
+function tgCard(){
+  const G = tgState(), cl = classesWithStudents(), n = tgList().length, pages = Math.ceil(n / G.pp);
+  if (G.cls !== 'all' && !cl.some(c => c[0] === G.cls)) G.cls = 'all';
+  return `<div class="card" style="gap:10px"><b style="font-size:15px">আসন-কার্ড</b>
+    <div class="chips" role="tablist"><button class="${G.cls === 'all' ? 'on' : ''}" data-tg-cls="all">সকল শিক্ষার্থী</button>${cl.map(([k]) => `<button class="${G.cls === k ? 'on' : ''}" data-tg-cls="${k}">${CLASS_NAME[k]}</button>`).join('')}</div>
+    <div><b style="font-size:13.5px">প্রতি পাতায় কয়টি কার্ড</b><div class="rtpick" style="grid-template-columns:repeat(6,1fr);margin-top:6px">${Object.keys(TG_PP).map(k => `<button class="${+k === G.pp ? 'on' : ''}" data-tg-pp="${k}">${bn(k)}</button>`).join('')}</div></div>
+    <div class="sumrow">${pill('কার্ড ' + bn(n) + 'টি', '#17663F', '#E3F4EA')}${pill(bn(pages) + ' পাতা', '#1F4E8C', '#E6EFFA')}</div>
+    <button class="btn big solid full" data-tg-print ${n ? '' : 'disabled'}>${ic('doc', 18)} ${bn(n)}টি আসন-কার্ড প্রিন্ট</button>
+    <p class="hint">প্রতিটি কার্ডে শিক্ষার্থীর নাম, শ্রেণি ও রোল থাকে। শ্রেণি অনুযায়ী রোলের ক্রমে সাজানো।</p></div>`;
+}
+function tgDoc(list, pp){
+  const [c, r] = TG_PP[pp] || TG_PP[12], h = (272 - (r - 1) * 4) / r, w = (190 - (c - 1) * 4) / c, f = Math.min(h / 6, w / 10);
+  const css = `@page{size:A4 portrait;margin:10mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}
+  .pg{display:grid;grid-template-columns:repeat(${c},1fr);grid-auto-rows:${h.toFixed(1)}mm;gap:4mm;height:272mm;overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
+  .tag{border:1.8px dashed #000;border-radius:3mm;text-align:center;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:2mm;overflow:hidden}
+  .nm{font-size:${f.toFixed(2)}mm;font-weight:700;line-height:1.25}.cl{font-size:${(f * 0.8).toFixed(2)}mm;line-height:1.3;margin-top:${(f * .25).toFixed(2)}mm}.rl{font-size:${(f * 1.4).toFixed(2)}mm;font-weight:700;line-height:1.2;margin-top:${(f * .25).toFixed(2)}mm}`;
+  const card = s => `<div class="tag"><div class="nm">${esc(s.name)}</div><div class="cl">${CLASS_NAME[s.cls]}</div><div class="rl">রোল: ${esc(bn(s.roll || ''))}</div></div>`;
+  const pages = []; for (let i = 0; i < list.length; i += pp) pages.push(`<div class="pg">${list.slice(i, i + pp).map(card).join('')}</div>`);
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>আসন-কার্ড</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>${pages.join('')}</body></html>`;
 }
 function spDoc(e, what){
   const A = spAssign(e), T = DB.teacher, title = `${esc(e.name)} ${esc(bn(e.year))}`;
@@ -4483,6 +4507,9 @@ function spClick(ds){
   if ('spAdd' in ds) { const l = S.rooms[S.rooms.length - 1] || {benches:10, per:2}; S.rooms.push({id:uid(), name:`কক্ষ নং ${bn(S.rooms.length + 1)}`, benches:l.benches, per:l.per}); save(); return render(); }
   if (ds.spDel) { if (S.rooms.length > 1) S.rooms = S.rooms.filter(r => r.id !== ds.spDel); save(); return render(); }
   if ('spMix' in ds) { S.mix = S.mix ? 0 : 1; save(); return render(); }
+  if (ds.tgCls) { tgState().cls = ds.tgCls; save(); return render(); }
+  if (ds.tgPp) { tgState().pp = +ds.tgPp; save(); return render(); }
+  if ('tgPrint' in ds) { const l = tgList(); if (!l.length) return toast('শিক্ষার্থী নেই'); toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); return printDoc('আসন-কার্ড', tgDoc(l, tgState().pp)); }
   if (ds.spPrint) { const A = spAssign(e); if (A.left.length) toast(`${bn(A.left.length)} জনের আসন হয়নি — কক্ষ বা বেঞ্চ বাড়ান`, 4000);
     return printDoc('সিট প্ল্যান', spDoc(e, ds.spPrint)); }
 }
@@ -5717,7 +5744,7 @@ document.addEventListener('click', e => {
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
   if (ds.rtpart) { UI.rtPart = ds.rtpart; window.scrollTo(0, 0); return render(); }
   if (Object.keys(ds).some(k => /^ex[A-Z]/.test(k))) return exClick(ds);
-  if (Object.keys(ds).some(k => /^sp[A-Z]/.test(k))) return spClick(ds);
+  if (Object.keys(ds).some(k => /^(sp|tg)[A-Z]/.test(k))) return spClick(ds);
   if (Object.keys(ds).some(k => /^rs[A-Z]/.test(k))) return rtSetupClick(ds);
   if ('back' in ds) { if (history.length > 1) history.back(); else go('home'); return; }
   // committee
