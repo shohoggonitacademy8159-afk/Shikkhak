@@ -288,6 +288,9 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .extab{border-collapse:collapse;width:100%;min-width:100%;background:#fff;font-size:13px}.extab th,.extab td{border:1px solid #CBD6E2;padding:3px;text-align:center}.extab th{background:#EEF3F0;font-size:13px;padding:6px 3px}
 .extab td.exd{min-width:118px;text-align:left}.extab td.exd input{width:100%;font:inherit;font-size:12.5px;border:1px solid #CBD6E2;border-radius:8px;padding:5px 4px;background:#fff}.extab td.exd small{display:block;font-size:11.5px;color:var(--mute);padding:1px 2px}
 .exc{width:100%;min-width:62px;min-height:44px;border:0;border-radius:8px;background:#F6F8FA;font:inherit;font-size:12px;font-weight:600;color:var(--ink);padding:3px;line-height:1.25}.exc.on{background:#E3F4EA;color:#17663F}.exc .plus{color:#9AA8B8;font-size:18px}
+.apadd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.apadd .btn{flex-direction:column;gap:4px;min-height:68px;font-size:13.5px}
+.aprow{display:flex;align-items:center;border-top:1px solid #EDF2EF}.aprow:first-child{border-top:0}.apmain{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:9px 10px;font:inherit;color:var(--ink);text-align:left;min-width:0;cursor:pointer}.apmain .grow{display:flex;flex-direction:column;min-width:0}.apmain .t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apth{width:44px;height:44px;border-radius:10px;overflow:hidden;background:#F3E8EE;color:#B4235A;display:flex;align-items:center;justify-content:center;flex:none}.apth img{width:100%;height:100%;object-fit:cover}
 .tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
@@ -411,7 +414,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.2';
+const WEB_VERSION = '9.3';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1131,6 +1134,7 @@ const FEATURES_A = [
   ['teacher-att','teacher','#1E8A55','শিক্ষক উপস্থিতি','দৈনিক হাজিরা ও আগমন-প্রস্থান'],
   ['student-att','students','#2563C9','শিক্ষার্থী উপস্থিতি','শ্রেণিভিত্তিক দৈনিক হাজিরা'],
   ['parent-sms','mega','#0F766E','দৈনিক আপডেট ও অভিভাবক SMS','বাড়ির কাজ, শিখন অবস্থা ও SMS'],
+  ['annual-plan','plan','#0F766E','বার্ষিক কর্মপরিকল্পনা','লেখা, ছবি ও PDF'],
   ['mother-meet','mother','#B4235A','মা সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['guardian-meet','family','#0369A1','অভিভাবক সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['leave','leave','#E0701A','ছুটি ও আবেদন','আবেদন ও ছুটির হিসাব'],
@@ -5111,6 +5115,107 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(() => { if (document.visibilityState === 'visible') wxFetch(); }, 10 * 60 * 1000);
 setTimeout(() => wxFetch(), 1200);
 
+/* ---------- বার্ষিক কর্মপরিকল্পনা ----------
+   DB.annual = {year, items:[{id, year, kind:'text'|'image'|'pdf', title, text, at}]}  (synced)
+   Pictures and web-PDFs are kept on this device in IndexedDB ('shikkhok_files'); on Android a PDF is only
+   linked (the file stays where it is on the phone) and opened in the phone's PDF viewer. */
+const FDB = (() => { let p; return () => p || (p = new Promise((ok, no) => { try { const r = indexedDB.open('shikkhok_files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch(e) { no(e); } })); })();
+const fGet = async k => { try { const d = await FDB(); return await new Promise(ok => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch(e) { return null; } };
+const fPut = async (k, v) => { const d = await FDB(); await new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); };
+const fDel = async k => { try { const d = await FDB(); d.transaction('f', 'readwrite').objectStore('f').delete(k); } catch(e) {} };
+const AP_THUMB = {};
+const apRoot = () => { if (!DB.annual || !Array.isArray(DB.annual.items)) DB.annual = {year:String(new Date().getFullYear()), items:[]}; return DB.annual; };
+const apYear = () => UI.apYear || apRoot().year || String(new Date().getFullYear());
+const apNative = () => !!(window.AppBridge && AppBridge.pickPdf && AppBridge.openPdf);
+function annualView(){
+  const A = apRoot(), y = apYear(), years = [...new Set([String(new Date().getFullYear()), ...A.items.map(i => i.year)])].sort().reverse();
+  const items = A.items.filter(i => i.year === y).sort((a, b) => b.at - a.at);
+  const kindIc = {text:'doc', image:'upload', pdf:'pdf'}, kindLbl = {text:'লেখা', image:'ছবি', pdf:'PDF'}, kindCol = {text:'#1F4E8C', image:'#B4235A', pdf:'#B42318'};
+  setTimeout(apLoadThumbs, 0);
+  return innerHeader('বার্ষিক কর্মপরিকল্পনা', 'plan', '#0F766E') + `<div class="sec" style="padding-top:16px">
+    ${years.length > 1 ? `<div class="chips" role="tablist">${years.map(x => `<button class="${x === y ? 'on' : ''}" data-ap-year="${x}">${bn(x)} সাল</button>`).join('')}</div>` : ''}
+    <div class="apadd"><button class="btn" data-ap-add="text">${ic('doc', 20)}<span>লেখা যোগ</span></button><button class="btn" data-img-pick="apFile">${ic('upload', 20)}<span>ছবি যোগ</span></button><button class="btn" data-ap-add="pdf">${ic('pdf', 20)}<span>PDF যোগ</span></button></div>
+    <input type="file" id="apFile" accept="image/*" multiple class="vh"><input type="file" id="apPdf" accept="application/pdf" class="vh">
+    ${items.length ? `<div class="list">${items.map(i => `<div class="aprow"><button class="apmain" data-ap-open="${i.id}">
+        ${i.kind === 'image' ? `<span class="apth" data-ap-thumb="${i.id}">${AP_THUMB[i.id] ? `<img src="${AP_THUMB[i.id]}" alt="">` : ic('upload', 20)}</span>` : `<span class="ib" style="background:${kindCol[i.kind]};width:44px;height:44px">${ic(kindIc[i.kind], 22)}</span>`}
+        <span class="grow"><span class="t1" style="font-weight:600;font-size:14.5px">${esc(i.title || kindLbl[i.kind])}</span><span class="t2">${kindLbl[i.kind]} · ${dFmt(new Date(i.at - new Date(i.at).getTimezoneOffset() * 60000).toISOString().slice(0, 10))}${i.kind === 'text' && i.text ? ' · ' + esc(i.text.replace(/\s+/g, ' ').slice(0, 40)) + (i.text.length > 40 ? '…' : '') : ''}</span></span></button>
+        <button class="exx" data-ap-del="${i.id}" aria-label="মুছুন">✕</button></div>`).join('')}</div>
+      <button class="btn big full" data-ap-printall>${ic('doc', 18)} লেখা ও ছবি একসাথে প্রিন্ট / PDF</button>`
+      : `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">${bn(y)} সালের বার্ষিক কর্মপরিকল্পনা এখানে রাখুন — নিজে লিখে, কাগজের ছবি তুলে বা অফিস থেকে পাওয়া PDF যুক্ত করে।</p></div>`}
+    <p class="hint">লেখা একই অ্যাকাউন্টের সব ফোনে সিঙ্ক হয়। ছবি ও PDF যে ফোনে যোগ করবেন সেই ফোনেই থাকে।</p></div>`;
+}
+async function apLoadThumbs(){
+  for (const el of document.querySelectorAll('[data-ap-thumb]')) { const id = el.dataset.apThumb; if (AP_THUMB[id]) continue;
+    const d = await fGet('ap_' + id); if (d) { AP_THUMB[id] = await apSmall(d); const e2 = document.querySelector(`[data-ap-thumb="${id}"]`); if (e2) e2.innerHTML = `<img src="${AP_THUMB[id]}" alt="">`; } }
+}
+function apSmall(src){ return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), k = 120 / Math.max(im.width, im.height); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .7)); }; im.onerror = () => ok(''); im.src = src; }); }
+function apTextSheet(it){
+  openSheet(`<h2 style="font-size:18px">${it ? 'লেখা সম্পাদনা' : 'নতুন লেখা'}</h2>
+    <div class="field" style="margin-top:10px"><label for="apT">শিরোনাম</label><input id="apT" maxlength="100" value="${esc(it ? it.title : '')}" placeholder="যেমন: জানুয়ারি মাসের কর্মপরিকল্পনা"></div>
+    <div class="field"><label for="apB">বিবরণ</label><textarea id="apB" rows="12" maxlength="20000" placeholder="মাস/কাজ/দায়িত্বপ্রাপ্ত শিক্ষক/সময়সীমা ইত্যাদি লিখুন">${esc(it ? it.text : '')}</textarea></div>
+    <div class="row2"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-ap-save="${it ? it.id : ''}">সংরক্ষণ</button></div>
+    ${it ? `<button class="btn big full" data-ap-print="${it.id}" style="margin-top:8px">${ic('doc', 18)} প্রিন্ট / PDF</button>` : ''}`);
+}
+async function apOpen(it){
+  if (it.kind === 'text') return apTextSheet(it);
+  if (it.kind === 'image') { const d = await fGet('ap_' + it.id);
+    return openSheet(`<h2 style="font-size:17px">${esc(it.title || 'ছবি')}</h2>${d ? `<img src="${d}" alt="" style="width:100%;border-radius:10px;margin-top:8px">` : '<p class="t2" style="margin:12px 0">এই ফোনে ছবিটি নেই — যে ফোনে যোগ করা হয়েছিল সেখানে দেখুন।</p>'}
+      <div class="field" style="margin-top:8px"><label for="apT">শিরোনাম</label><input id="apT" maxlength="100" value="${esc(it.title || '')}"></div>
+      <div class="row2"><button class="btn big" data-ap-save="${it.id}">নাম সংরক্ষণ</button>${d ? `<button class="btn big solid" data-ap-print="${it.id}">${ic('doc', 18)} প্রিন্ট</button>` : '<button class="btn big" data-close>বন্ধ</button>'}</div>`); }
+  if (it.native) { const r = apNative() ? AppBridge.openPdf('ap:' + it.id) : 'missing';
+    if (r === 'gone') return toast('ফাইলটি পাওয়া যাচ্ছে না — সরানো বা মুছে ফেলা হয়েছে'); if (r === 'missing') return toast('এই ফোনে PDF-টি যুক্ত নেই — যে ফোনে যোগ করা হয়েছিল সেখানে খুলুন'); return; }
+  const d = await fGet('ap_' + it.id); if (!d) return toast('এই ডিভাইসে PDF-টি নেই');
+  const b = await (await fetch(d)).blob(), u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.download = (it.title || 'plan') + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+async function apDoc(list){
+  const T = DB.teacher, parts = [];
+  for (const it of list) {
+    if (it.kind === 'text') parts.push(`<div class="it"><h3>${esc(it.title || '')}</h3><div class="tx">${esc(it.text || '').replace(/\n/g, '<br>')}</div></div>`);
+    else if (it.kind === 'image') { const d = await fGet('ap_' + it.id); if (d) parts.push(`<div class="it im">${it.title ? `<h3>${esc(it.title)}</h3>` : ''}<img src="${d}" alt=""></div>`); }
+  }
+  const css = `@page{size:A4 portrait;margin:12mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}.h{text-align:center;margin-bottom:10px}.s{font-size:20px;font-weight:700}.t{display:inline-block;margin-top:5px;font-size:16px;font-weight:700;border:2px solid #000;border-radius:6px;padding:1px 14px}
+  h3{font-size:15px;margin:10px 0 4px}.tx{font-size:13.5px;line-height:1.75;white-space:normal}.im{break-inside:avoid;text-align:center}.im img{max-width:100%;max-height:245mm;object-fit:contain}.it+.im{break-before:page}`;
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>বার্ষিক কর্মপরিকল্পনা</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>
+    <div class="h"><div class="s">${esc(T.school || '')}</div><div class="t">বার্ষিক কর্মপরিকল্পনা — ${bn(apYear())}</div></div>${parts.join('')}</body></html>`;
+}
+async function apAddImages(files){
+  const A = apRoot(); let ok = 0;
+  for (const f of files) { try { const d = await fileToJpeg(f), it = {id:uid(), year:apYear(), kind:'image', title:(f.name || '').replace(/\.[^.]+$/, '').slice(0, 60) || 'ছবি', at:Date.now()};
+    await fPut('ap_' + it.id, d); A.items.push(it); ok++; } catch(e) {} }
+  save(); render(); toast(ok ? `${bn(ok)}টি ছবি যোগ হয়েছে` : 'ছবি যোগ করা যায়নি');
+}
+const apPdfPicked = window.onPdfPicked;
+window.onPdfPicked = (key, name) => {
+  if (key && key.startsWith('ap:')) { const A = apRoot(), id = key.slice(3);
+    if (!A.items.some(i => i.id === id)) A.items.push({id, year:apYear(), kind:'pdf', native:1, title:(name || 'PDF').replace(/\.pdf$/i, ''), at:Date.now()});
+    save(); toast(`যুক্ত হয়েছে: ${name}`); return render(); }
+  return apPdfPicked && apPdfPicked(key, name);
+};
+function apClick(ds){
+  const A = apRoot();
+  if (ds.apYear) { UI.apYear = ds.apYear; return render(); }
+  if (ds.apAdd === 'text') return apTextSheet(null);
+  if (ds.apAdd === 'pdf') { if (apNative()) return AppBridge.pickPdf('ap:' + uid()); const el = document.getElementById('apPdf'); if (el) el.click(); return; }
+  if (ds.apSave !== undefined) { const t = (document.getElementById('apT') || {}).value, b = document.getElementById('apB');
+    let it = ds.apSave && A.items.find(i => i.id === ds.apSave);
+    if (!it) { if (!(t || '').trim() && !(b && b.value.trim())) return toast('কিছু লিখুন'); it = {id:uid(), year:apYear(), kind:'text', at:Date.now()}; A.items.push(it); }
+    it.title = (t || '').trim(); if (b) it.text = b.value; it.at = it.kind === 'text' ? Date.now() : it.at; save(); closeSheet(); toast('সংরক্ষিত হয়েছে'); return render(); }
+  if (ds.apOpen) { const it = A.items.find(i => i.id === ds.apOpen); if (it) apOpen(it); return; }
+  if (ds.apDel) { const it = A.items.find(i => i.id === ds.apDel); if (!it) return;
+    return confirmSheet('মুছবেন?', `"${esc(it.title || '')}" তালিকা থেকে মুছে যাবে।${it.native ? ' ফোনের মূল PDF ফাইল মুছবে না।' : ''}`, 'মুছুন', () => { A.items = A.items.filter(i => i.id !== it.id); fDel('ap_' + it.id); if (it.native && window.AppBridge && AppBridge.removePdf) AppBridge.removePdf('ap:' + it.id); save(); }); }
+  if (ds.apPrint) { const it = A.items.find(i => i.id === ds.apPrint); if (!it) return; if (document.getElementById('apB')) { it.title = document.getElementById('apT').value.trim(); it.text = document.getElementById('apB').value; save(); }
+    apDoc([it]).then(h => printDoc('বার্ষিক কর্মপরিকল্পনা', h)); return; }
+  if ('apPrintall' in ds) { const l = A.items.filter(i => i.year === apYear() && i.kind !== 'pdf').sort((a, b) => a.at - b.at); if (!l.length) return toast('প্রিন্ট করার মতো লেখা বা ছবি নেই');
+    toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); apDoc(l).then(h => printDoc('বার্ষিক কর্মপরিকল্পনা', h)); return; }
+}
+function bindAnnual(){
+  const f = document.getElementById('apFile'); if (f) f.addEventListener('change', () => { const files = [...(f.files || [])]; f.value = ''; if (files.length) { toast(`${bn(files.length)}টি ছবি যোগ হচ্ছে…`); apAddImages(files); } });
+  const p = document.getElementById('apPdf'); if (p) p.addEventListener('change', () => { const file = p.files && p.files[0]; p.value = ''; if (!file) return;
+    if (file.size > 25 * 1024 * 1024) return toast('PDF খুব বড় (২৫ MB-এর বেশি)');
+    const r = new FileReader(); r.onload = async () => { const it = {id:uid(), year:apYear(), kind:'pdf', title:file.name.replace(/\.pdf$/i, ''), at:Date.now()};
+      try { await fPut('ap_' + it.id, r.result); apRoot().items.push(it); save(); render(); toast('PDF যুক্ত হয়েছে'); } catch(e) { toast('PDF রাখা যায়নি — জায়গা কম'); } }; r.readAsDataURL(file); });
+}
+
 /* ---------- placeholders ---------- */
 function placeholder(id){
   const f = ALL[id];
@@ -5598,12 +5703,12 @@ const ROUTE_ALIAS = {'student-profile':'students'};
 function render(){
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
-  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
+  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='annual-plan' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
   if (r !== UI.lastRoute) { if (r === 'teacher-att' || r === 'student-att') UI.attView = 'day'; UI.lastRoute = r; }
   const inner = !TOP.includes(r);
   $app.classList.toggle('inner', inner);
   $nav.style.display = inner ? 'none' : 'grid';
-  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
+  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
   $app.innerHTML = (views[r] || (() => placeholder(r)))();
   $nav.innerHTML = NAV.map(n => `<button class="${n[0]===r?'on':''}" data-go="${n[0]}" aria-label="${n[1]}" ${n[0]===r?'aria-current="page"':''}><span class="p">${ic(n[2])}</span>${n[1]}</button>`).join('');
   bindView(r);
@@ -5671,6 +5776,7 @@ function bindView(r){
   if (r === 'parent-sms') bindParentSms();
   if (r === 'mother-meet' || r === 'guardian-meet') bindMeetings();
   if (r === 'reports') bindReports();
+  if (r === 'annual-plan') bindAnnual();
   if (r === 'home') setTimeout(() => wxFetch(), 300);
   if (r === 'settings') pfCheck();
   if (r === 'routine') bindRoutine();
@@ -5746,6 +5852,7 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^hol[A-Z]/.test(k))) return holClick(ds);
   if (Object.keys(ds).some(k => /^mt[A-Z]/.test(k))) return mtClick(ds);
   if (Object.keys(ds).some(k => /^rp[A-Z]/.test(k))) return rpClick(ds);
+  if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
   if (Object.keys(ds).some(k => /^wx[A-Z]/.test(k))) return wxClick(ds);
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
   if (ds.rtpart) { UI.rtPart = ds.rtpart; window.scrollTo(0, 0); return render(); }
