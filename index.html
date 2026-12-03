@@ -414,7 +414,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.3';
+const WEB_VERSION = '9.4';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -641,6 +641,28 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 const toEn = s => String(s ?? '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/* Who uses THIS phone: kept only on this device (never synced), so every phone on the same account can pick
+   its own teacher from the shared teacher list. */
+const ME_KEY = 'shikkhok_me_v1';
+const meId = () => { try { const id = localStorage.getItem(ME_KEY); return id && (DB.teachers || []).some(t => t.id === id) ? id : null; } catch(e) { return null; } };
+const setMe = id => { try { if (id) localStorage.setItem(ME_KEY, id); else localStorage.removeItem(ME_KEY); localStorage.setItem('shikkhok_me_asked', '1'); } catch(e) {} };
+const meT = () => { const id = meId(); return id ? DB.teachers.find(t => t.id === id) : null; };
+const myInfo = () => { const m = meT(), T = DB.teacher || {}; return m ? {name:m.name || T.name || '', designation:m.designation || T.designation || '', mobile:m.mobile || ''} : {name:T.name || '', designation:T.designation || '', mobile:T.mobile || ''}; };
+const nmKey = s => (s || '').replace(/মোঃ|মো\.|মো:|মোহাম্মদ|md\.?/gi, '').replace(/[\s.:ঃ,()-]/g, '').toLowerCase();
+/* fold teacher `drop` into `keep`: attendance, leaves, photos and every other reference move over */
+function mergeTeacher(keep, drop){
+  if (!keep || !drop || keep === drop) return;
+  const K = DB.teachers.find(t => t.id === keep), D = DB.teachers.find(t => t.id === drop); if (!K || !D) return;
+  const wasMe = (() => { try { return localStorage.getItem(ME_KEY) === drop; } catch(e) { return false; } })();
+  Object.keys(D).forEach(k => { if (k !== 'id' && k !== 'serial' && k !== 'seeded' && k !== 'me' && (K[k] == null || K[k] === '')) K[k] = D[k]; });
+  Object.values((DB.attendance && DB.attendance.teachers) || {}).forEach(day => { if (day[drop]) { if (!day[keep]) day[keep] = day[drop]; delete day[drop]; } });
+  ['elCalc'].forEach(k => { const o = DB[k]; if (o && o[drop]) { if (!o[keep]) o[keep] = o[drop]; delete o[drop]; } });
+  DB.teachers = DB.teachers.filter(t => t.id !== drop);
+  DB = JSON.parse(JSON.stringify(DB).split('"' + drop + '"').join('"' + keep + '"'));
+  if (PHOTOS[drop]) { if (!PHOTOS[keep]) setPhoto(keep, PHOTOS[drop]); setPhoto(drop, null); }
+  if (wasMe) setMe(keep);
+}
+const teacherDupes = () => { const g = {}; (DB.teachers || []).forEach(t => { const k = nmKey(t.name); if (k) (g[k] = g[k] || []).push(t); }); return Object.values(g).filter(x => x.length > 1); };
 const SKIP = ['মোঃ','মোহাম্মদ','মুহাম্মদ','মো.','মোছাঃ','মোসাঃ','মিসেস','md','md.','mst','mst.'];
 function initials(name){
   const w = String(name||'').trim().split(/\s+/).filter(x => x && !SKIP.includes(x.toLowerCase()));
@@ -715,7 +737,7 @@ function withTeachers(db){
     noSerial.sort((a,b) => rank(a) - rank(b)).forEach(t => { t.serial = next++; });
   }
   if (!db.teachersSeeded) {
-    if (!db.teachers.length && db.teacher && db.teacher.name) db.teachers.push({id:uid(), serial:1, name:db.teacher.name, designation:db.teacher.designation||'সহকারী শিক্ষক', mobile:db.teacher.mobile||'', me:true});
+    if (!db.teachers.length && db.teacher && db.teacher.name) db.teachers.push({id:uid(), serial:1, name:db.teacher.name, designation:db.teacher.designation||'সহকারী শিক্ষক', mobile:db.teacher.mobile||'', me:true, seeded:1}); try { if (!localStorage.getItem(ME_KEY)) localStorage.setItem(ME_KEY, db.teachers[0].id); } catch(e) {}
     db.teachersSeeded = true;
   }
   return db;
@@ -817,7 +839,7 @@ function setupSheet(){
     if (!d.su_school.trim() || !d.su_name.trim()) return toast('বিদ্যালয় ও আপনার নাম দিন');
     Object.assign(DB.teacher, {school: d.su_school.trim(), name: d.su_name.trim(), designation: d.su_des, upazila: d.su_up.trim(), district: d.su_dist.trim(), mobile: d.su_mob.trim()});
     DB.committees = {smc:[], pta:[], slip:[]};
-    const me = DB.teachers.find(x => x.me); if (me) Object.assign(me, {name: DB.teacher.name, designation: DB.teacher.designation, mobile: DB.teacher.mobile});
+    const me = meT() || DB.teachers.find(x => x.me); if (me) { Object.assign(me, {name: DB.teacher.name, designation: DB.teacher.designation, mobile: DB.teacher.mobile}); setMe(me.id); }
     save(); closeSheet(); render();
     setTimeout(() => { if (!cloudOn()) cloudAuthSheet('up'); }, 500);
   });
@@ -1010,6 +1032,7 @@ async function cloudSync(force, mode){
         if (dbChanged || phChanged) {
           const d = DEFAULTS();
           putLocal(migrateCo50(withTeachers({...d, ...merged, teacher:{...d.teacher, ...(merged.teacher || {})}, committees:{...d.committees, ...(merged.committees || {})}})), phChanged ? mergedPh : null);
+          if (!base && remoteDb && (remoteDb.teachers || []).length) meDropSeeded(new Set(remoteDb.teachers.map(t => t.id)));
           merged = JSON.parse(JSON.stringify(DB)); pulled = true; FRESH = false;
         }
       }
@@ -1043,7 +1066,7 @@ async function cloudSync(force, mode){
     UI.cloudErr = /PERMISSION_DENIED/.test(e.message) ? 'অনলাইন ডাটাবেইজ অনুমতি দিচ্ছে না (Firestore-এর Rules দেখুন)' : /NOT_FOUND/.test(e.message) ? 'অনলাইন ডাটাবেইজ পাওয়া যায়নি' : /NOT_SIGNED_IN|TOKEN|REFRESH/.test(e.message) ? 'আবার লগইন করুন' : 'সিঙ্ক হয়নি — ইন্টারনেট ঠিক হলে নিজে থেকে আবার চেষ্টা হবে';
   } finally {
     cloudBusy = false;
-    if (pulled) { toast('অন্য ফোনের নতুন তথ্য এসেছে', 2500); softRender(); }
+    if (pulled) { toast('অন্য ফোনের নতুন তথ্য এসেছে', 2500); softRender(); setTimeout(meCheck, 600); }
     else if (location.hash.slice(1) === 'settings') softRender();
     if (isDirty() && !UI.cloudErr) { clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 8000); }
   }
@@ -1082,6 +1105,44 @@ async function afterLogin(){
     <button class="btn big full" data-cl-push style="margin-top:8px">শুধু এই ফোনের তথ্য রাখুন</button>`);
 }
 
+/* teachers this phone auto-created from its own profile, but which the shared list doesn't have: fold into the
+   same-name teacher, otherwise drop — the shared teacher list stays as it is */
+function meDropSeeded(rids){
+  DB.teachers.filter(t => t.seeded && !rids.has(t.id)).forEach(t => {
+    const same = DB.teachers.find(x => x.id !== t.id && rids.has(x.id) && nmKey(x.name) === nmKey(t.name));
+    if (same) { mergeTeacher(same.id, t.id); try { localStorage.setItem(ME_KEY, same.id); } catch(e) {} }
+    else { DB.teachers = DB.teachers.filter(x => x.id !== t.id); try { if (localStorage.getItem(ME_KEY) === t.id) localStorage.removeItem(ME_KEY); } catch(e) {} }
+  });
+  try { localStorage.removeItem('shikkhok_me_asked'); localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e) {}
+}
+/* ask once per phone who is using it (or again when that teacher was deleted) */
+function meCheck(){
+  if (!DB.teachers || !DB.teachers.length) return;
+  let id = null; try { id = localStorage.getItem(ME_KEY); } catch(e) {}
+  if (meId()) { const asked = (() => { try { return localStorage.getItem('shikkhok_me_asked'); } catch(e) { return '1'; } })(); if (asked || DB.teachers.length < 2) return; }
+  else if (DB.teachers.length === 1 && !id) { setMe(DB.teachers[0].id); return; }
+  if ($sheet.classList.contains('open')) return setTimeout(meCheck, 4000);
+  meSheet();
+}
+function meSheet(){
+  const cur = meId() || ((DB.teachers.filter(t => t.me).length === 1) ? DB.teachers.find(t => t.me).id : '') || '', dup = teacherDupes();
+  UI.meSel = cur;
+  openSheet(`<h2 style="font-size:18px">এই ফোনে আপনি কে?</h2>
+    <p class="t2" style="font-size:13.5px;line-height:1.6;margin:4px 0 10px">শিক্ষক তালিকা থেকে নিজের নাম বাছুন। এটি শুধু এই ফোনে মনে থাকে — অন্য ফোনের ব্যবহারকারী নিজের নাম আলাদাভাবে বাছবেন। প্রোফাইল, বেতন ও পেনশন হিসাব আপনার নামে দেখাবে।</p>
+    <div class="pflist" role="radiogroup" aria-label="আপনার নাম">${bySerial(DB.teachers).map(t => `<button role="radio" aria-checked="${t.id === cur}" class="pfopt${t.id === cur ? ' on' : ''}" data-me-pick="${t.id}"><span class="pfr" aria-hidden="true"></span><span class="grow"><b>${esc(t.name)}</b><span class="t2" style="font-size:12.5px">${esc(t.designation || '')}${t.mobile ? ' · ' + esc(bn(t.mobile)) : ''}</span></span></button>`).join('')}</div>
+    ${dup.length ? `<div class="rtwarn" style="margin-top:10px">${dup.map(g => `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;margin:4px 0"><span>⚠️ "${esc(g[0].name)}" নামটি ${bn(g.length)} বার আছে</span><button class="btn" data-me-merge="${g.map(t => t.id).join('|')}" style="min-height:36px">এক করুন</button></div>`).join('')}</div>` : ''}
+    <button class="btn big solid full" data-me-save style="margin-top:12px">সংরক্ষণ</button>
+    <button class="btn full" data-go="teachers" style="margin-top:8px">আমার নাম তালিকায় নেই — শিক্ষক তালিকায় যান</button>`);
+}
+function meClick(ds){
+  if (ds.mePick) { UI.meSel = ds.mePick; document.querySelectorAll('[data-me-pick]').forEach(b => { const on = b.dataset.mePick === ds.mePick; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return; }
+  if (ds.meMerge) { const ids = ds.meMerge.split('|'), keep = bySerial(DB.teachers.filter(t => ids.includes(t.id)))[0].id;
+    return confirmSheet('একই নামের শিক্ষক এক করবেন?', 'দুটি নাম মিলে একটি হবে; হাজিরা, ছুটি ও অন্যান্য তথ্য একসাথে থাকবে।', 'এক করুন', () => { ids.filter(x => x !== keep).forEach(x => mergeTeacher(keep, x)); save(); toast('এক করা হয়েছে'); setTimeout(meSheet, 300); }); }
+  if ('meSave' in ds) { if (!UI.meSel) return toast('আপনার নাম বাছুন');
+    setMe(UI.meSel); const t = meT(); DB.teachers.forEach(x => { delete x.me; }); if (t) delete t.seeded;
+    save(); closeSheet(); render(); return toast(`এই ফোনে আপনি: ${t ? t.name : ''}`); }
+  if ('meOpen' in ds) return meSheet();
+}
 function cloudAuthSheet(mode){
   const up = mode === 'up';
   openSheet(`<form class="f" id="clForm" novalidate>
@@ -1193,7 +1254,7 @@ function rowB(f){
   return `<button class="lrow" data-go="${f[0]}"><span class="ib" style="background:${f[2]};box-shadow:0 6px 14px ${f[2]}40">${S(P[f[1]])}</span><span class="grow"><span class="t1">${f[3]}</span><span class="t2">${f[4]}</span></span><span style="color:var(--mute)">${ic('chev',20)}</span></button>`;
 }
 function home(){
-  const t = DB.teacher;
+  const t = {...DB.teacher, ...myInfo()};
   return `
   <header class="hdr">
     <div class="top">
@@ -1201,7 +1262,7 @@ function home(){
       <button class="iconbtn" id="bell" aria-label="নোটিফিকেশন, ${bn(unread())}টি নতুন">${ic('bell')}${unread()?`<span class="badge">${bn(unread())}</span>`:''}</button>
     </div>
     <button class="me" data-go="profile" aria-label="প্রোফাইল সম্পাদনা">
-      <div class="av" aria-hidden="true">${(() => { const me = DB.teachers.find(x => x.me); return me && PHOTOS[me.id] ? `<img src="${PHOTOS[me.id]}" alt="">` : esc(initials(t.name)); })()}</div>
+      <div class="av" aria-hidden="true">${(() => { const me = meT(); return me && PHOTOS[me.id] ? `<img src="${PHOTOS[me.id]}" alt="">` : esc(initials(t.name)); })()}</div>
       <div style="display:flex;flex-direction:column;gap:2px">
         <span style="font-size:13px;opacity:.92">${greet()},</span>
         <span style="font-size:20px;font-weight:700;line-height:1.3">${esc(t.name)}</span>
@@ -1243,13 +1304,13 @@ function home(){
 /* ---------- profile (teacher + school) ---------- */
 const DESIGNATIONS = ['সহকারী শিক্ষক','প্রধান শিক্ষক','ভারপ্রাপ্ত প্রধান শিক্ষক','চলতি দায়িত্বপ্রাপ্ত প্রধান শিক্ষক'];
 function profile(){
-  const t = DB.teacher;
+  const t = {...DB.teacher, ...myInfo()};
   return topHeader('প্রোফাইল','user') + `
   <div class="card" style="margin:16px">
     <div style="display:flex;align-items:center;gap:14px">
       <div><span class="t1" style="font-size:18px">${esc(t.name)}</span><span class="t2">${esc(t.designation)}</span></div>
     </div>
-    ${(() => { const me = DB.teachers.find(x => x.me); return me ? photoPicker(me.id, t.name, '#1E7F4F') : ''; })()}
+    ${(() => { const me = meT(); return me ? photoPicker(me.id, t.name, '#1E7F4F') : ''; })()}
     <form class="f" id="profileForm">
       ${field('school','বিদ্যালয়ের নাম', inp('school', t.school, 'required maxlength="120"'), true)}
       ${field('name','শিক্ষকের নাম', inp('name', t.name, 'required maxlength="80"'), true)}
@@ -1399,7 +1460,7 @@ function teachers(){
         <div class="tc-top">
           <div class="tc-ph">${avatar(t.id, t.name, PAL[i%PAL.length], 64)}<span class="tc-sl" aria-label="ক্রমিক ${esc(bn(t.serial||''))}">${esc(bn(t.serial||'–'))}</span></div>
           <div class="tc-info">
-            <h3 class="tc-name">${esc(t.name)}${t.me?' <span class="st" style="background:#E3F4EA;color:#17663F;margin:0;vertical-align:middle">আমি</span>':''}</h3>
+            <h3 class="tc-name">${esc(t.name)}${t.id===meId()?' <span class="st" style="background:#E3F4EA;color:#17663F;margin:0;vertical-align:middle">আমি</span>':''}</h3>
             <div class="tc-des">${esc(t.designation || '')}</div>
             ${t.mobile ? `<a class="tc-ph-no" href="tel:${esc(toEn(t.mobile).replace(/[^\d+]/g,''))}" aria-label="${esc(t.name)}-কে ফোন করুন">${ic('phone',16)} ${esc(bn(t.mobile))}</a>` : '<div class="tc-ph-no none">মোবাইল নম্বর দেওয়া নেই</div>'}
           </div>
@@ -2366,7 +2427,7 @@ function fyStartOf(d){ const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFull
 const fyLabel = y => bn(`${y}-${String((y + 1) % 100).padStart(2, '0')}`);
 function gpfData(){
   const g = DB.gpf;
-  const me = DB.teachers.find(x => x.me);
+  const me = meT();
   if (!g.dob && me && me.dob) g.dob = me.dob;
   return {open:g.open ?? '', basic:g.basic ?? '', pct:g.pct ?? 5, adv:g.adv ?? '', months:g.months ?? 12, dob:g.dob ?? '', retAge:g.retAge ?? 59, inc:g.inc ?? 5};
 }
@@ -2454,7 +2515,7 @@ function gpfRetText(d){
   const pj = gpfProjection(d); if (!pj || !pj.rows.length) return '';
   let cum = 0, prof = 0;
   const lines = pj.rows.map(r => { cum += r.contrib; prof += r.profit; return `${fyLabel(r.fy)}${r.M < 12 ? ` (${bn(r.M)} মাস)` : ''}: মাসিক কর্তন ${tk(r.monthly)}, বছরে ${tk(r.contrib)}, মোট কর্তন ${tk(cum)}, স্থিতি ${tk(r.close)}`; });
-  return `জিপিএফ হিসাব — ${DB.teacher.name}\nবর্তমান স্থিতি: ${tk(num(d.open))}\n\n${lines.join('\n')}\n\nচাকরি শেষে মোট কর্তন: ${tk(cum)}\nমোট মুনাফা: ${tk(prof)}\nঅবসরে মোট জিপিএফ: ${tk(pj.final)}\n(আনুমানিক; ${GPF_RATES_FY} অর্থবছরের হার ধরে)`;
+  return `জিপিএফ হিসাব — ${myInfo().name}\nবর্তমান স্থিতি: ${tk(num(d.open))}\n\n${lines.join('\n')}\n\nচাকরি শেষে মোট কর্তন: ${tk(cum)}\nমোট মুনাফা: ${tk(prof)}\nঅবসরে মোট জিপিএফ: ${tk(pj.final)}\n(আনুমানিক; ${GPF_RATES_FY} অর্থবছরের হার ধরে)`;
 }
 /* simple calculator: opening balance + fixed monthly deduction + number of years */
 function gpfSimpleCalc(open, monthly, years){
@@ -2503,7 +2564,7 @@ function gpfSimpleResult(){
 function gpfSimpleText(){
   const g = DB.gpf.simple || {}, open = num(g.open), m = num(g.monthly), n = Math.round(num(g.years));
   const R = gpfSimpleCalc(open, m, n);
-  return `জিপিএফ হিসাব — ${DB.teacher.name}\nপ্রারম্ভিক স্থিতি: ${tk(open)}, মাসিক কর্তন: ${tk(m)}, ${bn(n)} বছর\n\n` +
+  return `জিপিএফ হিসাব — ${myInfo().name}\nপ্রারম্ভিক স্থিতি: ${tk(open)}, মাসিক কর্তন: ${tk(m)}, ${bn(n)} বছর\n\n` +
     R.rows.map(r => `${bn(r.n)}. ${fyLabel(r.fy)}: বছরে কর্তন ${tk(r.contrib)}, মোট কর্তন ${tk(r.cum)}, মুনাফা ${tk(r.profit)}, স্থিতি ${tk(r.close)}`).join('\n') +
     `\n\nমোট কর্তন: ${tk(R.totC)}\nমোট মুনাফা: ${tk(R.totP)}\n${bn(n)} বছর পরে মোট স্থিতি: ${tk(R.final)}\n(আনুমানিক; ${GPF_RATES_FY} অর্থবছরের হার ধরে)`;
 }
@@ -2807,8 +2868,8 @@ function ps8Steps(g){
 }
 const gradeOrd = g => bn(g) + (g === 9 ? 'ম' : g === 10 ? 'ম' : 'তম');
 function penAutoDefaults(){
-  const A = DB.pension.auto || {}, me = DB.teachers.find(x => x.me) || {};
-  const grade = A.grade || (/প্রধান শিক্ষক/.test(me.designation || DB.teacher.designation || '') ? 10 : 13);
+  const A = DB.pension.auto || {}, me = meT() || {};
+  const grade = A.grade || (/প্রধান শিক্ষক/.test(me.designation || myInfo().designation || '') ? 10 : 13);
   const ps = A.ps || (DB.pension.auto ? '8' : '9');  // older saved settings were for the 8th scale
   const g = ps === '9' && !PS9_GRADES.includes(grade) ? 13 : grade;
   return {ps, grade: g, step: A.step || 1, join: A.join || me.join || '', dob: A.dob || me.dob || '', retAge: A.retAge || (me.ff ? 60 : 59), leave: A.leave ?? 18, med: A.med ?? '', gpf: A.gpf ?? ''};
@@ -2896,7 +2957,7 @@ function penAutoResult(){
 function penAutoText(){
   const A = penAutoDefaults(), X = penAuto(A); if (X.missing || X.years < 5) return '';
   const R = X.R;
-  return `পেনশন ও আনুতোষিক হিসাব (${A.ps === '9' ? '৯ম জাতীয় বেতন স্কেল ২০২৬' : '৮ম জাতীয় বেতন স্কেল'}) — ${DB.teacher.name}\n${gradeOrd(A.grade)} গ্রেড, বর্তমান মূল বেতন ${tk(X.steps[X.idx])}\nঅবসর: ${fmtDate(X.ret.toISOString().slice(0,10))}, চাকরিকাল ${bn(X.years)} বছর${X.restM ? ' ' + bn(X.restM) + ' মাস' : ''}\nশেষ মূল বেতন: ${tk(X.basic)} (${bn(X.lastIdx - X.idx)}টি ইনক্রিমেন্ট)\nপেনশনের হার ${bn(R.rate)}%, আনুতোষিক প্রতি টাকায় ${bn(R.gr)}\n\nমোট পেনশন: ${tk(R.gross)}\nমাসিক নিট পেনশন: ${tk(R.net)}${R.med ? `\nচিকিৎসা ভাতাসহ: ${tk(R.monthly)}` : ''}\nবছরে ২টি উৎসব ভাতা: ${tk(R.festival)}\nআনুতোষিক: ${tk(R.gratuity)}\nছুটি নগদায়ন: ${tk(R.leave)}${R.gpf ? `\nজিপিএফ: ${tk(R.gpf)}` : ''}\nএককালীন মোট: ${tk(R.lump)}\n(আনুমানিক হিসাব)`;
+  return `পেনশন ও আনুতোষিক হিসাব (${A.ps === '9' ? '৯ম জাতীয় বেতন স্কেল ২০২৬' : '৮ম জাতীয় বেতন স্কেল'}) — ${myInfo().name}\n${gradeOrd(A.grade)} গ্রেড, বর্তমান মূল বেতন ${tk(X.steps[X.idx])}\nঅবসর: ${fmtDate(X.ret.toISOString().slice(0,10))}, চাকরিকাল ${bn(X.years)} বছর${X.restM ? ' ' + bn(X.restM) + ' মাস' : ''}\nশেষ মূল বেতন: ${tk(X.basic)} (${bn(X.lastIdx - X.idx)}টি ইনক্রিমেন্ট)\nপেনশনের হার ${bn(R.rate)}%, আনুতোষিক প্রতি টাকায় ${bn(R.gr)}\n\nমোট পেনশন: ${tk(R.gross)}\nমাসিক নিট পেনশন: ${tk(R.net)}${R.med ? `\nচিকিৎসা ভাতাসহ: ${tk(R.monthly)}` : ''}\nবছরে ২টি উৎসব ভাতা: ${tk(R.festival)}\nআনুতোষিক: ${tk(R.gratuity)}\nছুটি নগদায়ন: ${tk(R.leave)}${R.gpf ? `\nজিপিএফ: ${tk(R.gpf)}` : ''}\nএককালীন মোট: ${tk(R.lump)}\n(আনুমানিক হিসাব)`;
 }
 function penAutoSave(){
   const v = id => { const el = document.getElementById(id); return el ? el.value : ''; };
@@ -2946,8 +3007,8 @@ function phases(oldBasic, newBasic, s9, idx, fixBasic = newBasic){
   ];
 }
 function salaryDefaults(){
-  const S = DB.salary, me = DB.teachers.find(x => x.me) || {};
-  const grade = S.grade || (/প্রধান শিক্ষক/.test(me.designation || DB.teacher.designation || '') ? 10 : 13);
+  const S = DB.salary, me = meT() || {};
+  const grade = S.grade || (/প্রধান শিক্ষক/.test(me.designation || myInfo().designation || '') ? 10 : 13);
   return {grade, step8: S.step8 || 1, inc: S.inc !== false, method: S.method || 'B'};
 }
 const PAY_AREAS = [['dhaka','ঢাকা সিটি কর্পোরেশন এলাকা'],['city','অন্যান্য সিটি কর্পোরেশন, সাভার ও কক্সবাজার পৌর এলাকা'],['other','অন্যান্য এলাকা (জেলা সদর, পৌরসভা, উপজেলা ইত্যাদি)']];
@@ -3042,7 +3103,7 @@ function salary(){
 }
 function salaryText(){
   const S = salaryDefaults(), s8 = ps8Steps(S.grade), old = s8[Math.min(S.step8, s8.length) - 1], F = fix9(S.grade, old, S.inc, S.method), P = phases(old, F.basic, F.s9, F.idx, F.fixBasic);
-  return `বেতন নির্ধারণ (৯ম জাতীয় বেতন স্কেল ২০২৬) — ${DB.teacher.name}\n${gradeOrd(S.grade)} গ্রেড\nআগের মূল বেতন (৩০ জুন ২০২৬): ${tk(old)}${F.oldInc ? `\n৮ম স্কেলে ১ জুলাই ২০২৬ ইনক্রিমেন্ট: ${tk(F.oldInc)}` : ''}\nপার্থক্য: ${tk(F.base)} − ${tk(F.start8)} = ${tk(F.diff)}\n${tk(F.start9)} + ${tk(F.diff)} = ${tk(F.target)} → ধাপ ${bn(F.fixIdx + 1)}: ${tk(F.fixBasic)}${F.inc ? `\n১ জুলাই ২০২৬ ইনক্রিমেন্টসহ: ${tk(F.basic)} (ধাপ ${bn(F.idx + 1)})` : ''}\n\n` +
+  return `বেতন নির্ধারণ (৯ম জাতীয় বেতন স্কেল ২০২৬) — ${myInfo().name}\n${gradeOrd(S.grade)} গ্রেড\nআগের মূল বেতন (৩০ জুন ২০২৬): ${tk(old)}${F.oldInc ? `\n৮ম স্কেলে ১ জুলাই ২০২৬ ইনক্রিমেন্ট: ${tk(F.oldInc)}` : ''}\nপার্থক্য: ${tk(F.base)} − ${tk(F.start8)} = ${tk(F.diff)}\n${tk(F.start9)} + ${tk(F.diff)} = ${tk(F.target)} → ধাপ ${bn(F.fixIdx + 1)}: ${tk(F.fixBasic)}${F.inc ? `\n১ জুলাই ২০২৬ ইনক্রিমেন্টসহ: ${tk(F.basic)} (ধাপ ${bn(F.idx + 1)})` : ''}\n\n` +
     payRows(old, P, S.grade).map(x => `${x.when}: মূল ${tkp(x.basic)}, বাড়ি ভাড়া ${tkp(x.hr)}${x.items.map(i => `, ${i[0].replace(/ \(.*\)/, '')} ${tkp(i[1])}`).join('')} = মোট ${tkp(x.gross)}${x.ded ? `; কর্তন ${tkp(x.ded)}, হাতে ${tkp(x.net)}` : ''}`).join('\n') + '\n(আনুমানিক; অফিসের বেতন নির্ধারণী আদেশ দেখে মিলিয়ে নিন)';
 }
 
@@ -3060,7 +3121,7 @@ function serviceYears(join, ret){
   return y;
 }
 function penDefaults(){
-  const P = DB.pension, me = DB.teachers.find(x => x.me) || {};
+  const P = DB.pension, me = meT() || {};
   const out = {...P};
   if (out.years == null && me.join && me.dob) {
     const dob = new Date(me.dob + 'T00:00:00'); const ret = new Date(dob.getFullYear() + 59, dob.getMonth(), dob.getDate());
@@ -3103,7 +3164,7 @@ function penManual(){
   return `
     <div class="card" style="gap:16px;padding:20px 16px">
       <div class="bigfield"><label for="pn_basic">শেষ মূল বেতন (Last Basic Pay)</label><input id="pn_basic" inputmode="numeric" value="${esc(P.basic != null ? bn(P.basic) : '')}" placeholder="৳ যেমন: ২৯,২০০"><span class="hint">অবসরের সময় যে মূল বেতন হবে (বাড়ি ভাড়া ও ভাতা ছাড়া)</span></div>
-      <div class="bigfield"><label for="pn_years">পেনশনযোগ্য চাকরিকাল (বছর)</label><input id="pn_years" inputmode="numeric" maxlength="2" value="${esc(P.years != null ? bn(P.years) : '')}" placeholder="যেমন: ২৫"><span class="hint">${(DB.teachers.find(x => x.me) || {}).join ? 'শিক্ষক তালিকার যোগদান ও জন্ম তারিখ থেকে হিসাব করা; দরকার হলে বদলান' : 'কমপক্ষে ৫ বছর চাকরি হলে পেনশন প্রাপ্য'}</span></div>
+      <div class="bigfield"><label for="pn_years">পেনশনযোগ্য চাকরিকাল (বছর)</label><input id="pn_years" inputmode="numeric" maxlength="2" value="${esc(P.years != null ? bn(P.years) : '')}" placeholder="যেমন: ২৫"><span class="hint">${(meT() || {}).join ? 'শিক্ষক তালিকার যোগদান ও জন্ম তারিখ থেকে হিসাব করা; দরকার হলে বদলান' : 'কমপক্ষে ৫ বছর চাকরি হলে পেনশন প্রাপ্য'}</span></div>
       <div class="row2">
         <div class="field"><label for="pn_rate">পেনশনের হার (%)</label><input id="pn_rate" inputmode="decimal" value="${esc(d.rate != null && d.rate !== '' ? bn(d.rate) : '')}" placeholder="${P.years ? bn(penRate(Math.round(num(P.years)))) + ' (নিজে থেকে)' : 'নিজে থেকে'}"></div>
         <div class="field"><label for="pn_grat">প্রতি টাকায় আনুতোষিক</label><input id="pn_grat" inputmode="numeric" value="${esc(d.grat != null && d.grat !== '' ? bn(d.grat) : '')}" placeholder="${P.years ? bn(gratRate(Math.round(num(P.years)))) + ' (নিজে থেকে)' : 'নিজে থেকে'}"></div>
@@ -3151,7 +3212,7 @@ function penResult(){
 }
 function penText(){
   const R = penCalc(penDefaults());
-  return `পেনশন ও আনুতোষিক হিসাব — ${DB.teacher.name}\nশেষ মূল বেতন: ${tk(R.basic)}, চাকরিকাল: ${bn(R.years)} বছর (হার ${bn(R.rate)}%)\n\nমোট পেনশন: ${tk(R.gross)}\nমাসিক নিট পেনশন: ${tk(R.net)}${R.med ? `\nচিকিৎসা ভাতাসহ মাসে: ${tk(R.monthly)}` : ''}\nবছরে ২টি উৎসব ভাতা: ${tk(R.festival)}\n\nআনুতোষিক: ${tk(R.gratuity)}\nছুটি নগদায়ন: ${tk(R.leave)}${R.gpf ? `\nজিপিএফ: ${tk(R.gpf)}` : ''}\nএককালীন মোট: ${tk(R.lump)}\n(আনুমানিক হিসাব)`;
+  return `পেনশন ও আনুতোষিক হিসাব — ${myInfo().name}\nশেষ মূল বেতন: ${tk(R.basic)}, চাকরিকাল: ${bn(R.years)} বছর (হার ${bn(R.rate)}%)\n\nমোট পেনশন: ${tk(R.gross)}\nমাসিক নিট পেনশন: ${tk(R.net)}${R.med ? `\nচিকিৎসা ভাতাসহ মাসে: ${tk(R.monthly)}` : ''}\nবছরে ২টি উৎসব ভাতা: ${tk(R.festival)}\n\nআনুতোষিক: ${tk(R.gratuity)}\nছুটি নগদায়ন: ${tk(R.leave)}${R.gpf ? `\nজিপিএফ: ${tk(R.gpf)}` : ''}\nএককালীন মোট: ${tk(R.lump)}\n(আনুমানিক হিসাব)`;
 }
 function penInfoSheet(){
   openSheet(`<h2 style="font-size:18px;margin-bottom:10px">তথ্যসূত্র ও ডিসক্লেইমার</h2>
@@ -3185,6 +3246,7 @@ function settings(){
   return topHeader('সেটিংস','gear') + `
   <div class="sec" style="padding-top:16px">
     ${cloudCard()}
+    <button class="lrow" data-me-open><span class="ib" style="background:#1E7F4F">${ic('user',20)}</span><span class="grow"><span class="t1">এই ফোনের ব্যবহারকারী</span><span class="t2">${meT() ? esc(meT().name) + ' — বদলাতে চাপুন' : 'এখনো বাছাই করা হয়নি — চাপুন'}</span></span>${ic('chev',20)}</button>
     ${pfCard()}
     <button class="lrow" data-go="holidays"><span class="ib sm" style="background:#1F4E8C">${S(P.leave)}</span><span class="grow"><span class="t1">ছুটির তালিকা ও শিক্ষাপঞ্জি</span><span class="t2">সাপ্তাহিক ও সরকারি ছুটি, খোলা দিন</span></span><span style="color:var(--mute)">${ic('chev',20)}</span></button>
     <div class="card">
@@ -3273,7 +3335,7 @@ const HT_ADDR = () => `প্রধান শিক্ষক\n${DB.teacher.schoo
 function lvState(){
   if (!UI.lv) UI.lv = {tab:'apply', type:'casual', tid:null, sid:null, cls:null, from:todayISO(), to:todayISO(), date:todayISO(), reason:'', addr:'', body:'', to2:'auto', guardian:'', year:String(new Date().getFullYear())};
   const L = UI.lv;
-  if (!L.tid || !DB.teachers.some(t => t.id === L.tid)) L.tid = (DB.teachers.find(t => t.me) || bySerial(DB.teachers)[0] || {}).id || null;
+  if (!L.tid || !DB.teachers.some(t => t.id === L.tid)) L.tid = (meT() || bySerial(DB.teachers)[0] || {}).id || null;
   return L;
 }
 const lvDays = (a, b) => { const d = Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5) + 1; return isFinite(d) && d > 0 ? d : 0; };
@@ -4024,7 +4086,7 @@ function rtClassView(){
 function rtTeacherView(){
   const U = rtState(), R = rtRoot(), P = rtPlan(), T = rtTeachers();
   if (!T.length) return `<div class="card empty"><p class="t2" style="font-size:14px">আগে "শিক্ষক" অংশে শিক্ষকদের নাম যোগ করুন।</p><button class="btn solid" data-go="teachers">শিক্ষক তালিকা</button></div>`;
-  if (!U.tid || !T.some(t => t.id === U.tid)) U.tid = R.me && T.some(t => t.id === R.me) ? R.me : (T.find(t => t.me) || T[0]).id;
+  if (!U.tid || !T.some(t => t.id === U.tid)) U.tid = R.me && T.some(t => t.id === R.me) ? R.me : (meT() || T[0]).id;
   const busy = rtBusy(), clash = rtClashes(), today = rtTodayKey(), nowM = rtNowM();
   let total = 0;
   const days = P.days.map(day => { const list = (busy[day + '|' + U.tid] || []).slice().sort((a, b) => a.a - b.a); total += list.length;
@@ -5723,10 +5785,10 @@ function bindView(r){
       if (!d.school.trim() || !d.name.trim()) return;
       Object.assign(DB.teacher, {name:d.name.trim(), designation:d.designation, school:d.school.trim(), mobile:d.mobile.trim(), upazila:d.upazila.trim(), district:d.district.trim(), emis:toEn(d.emis.trim()),
         estd:toEn(d.estd.trim()), headTop:d.headTop.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), headExtra:d.headExtra.split('\n').map(x => x.trim()).filter(Boolean).join('\n')});
-      const me = DB.teachers.find(x => x.me);
+      const me = meT();
       const ph = UI.photoGet ? UI.photoGet() : undefined;
       if (me && ph !== undefined) setPhoto(me.id, ph);
-      if (me) Object.assign(me, {name:DB.teacher.name, designation:DB.teacher.designation, mobile:DB.teacher.mobile});
+      if (me) Object.assign(me, {name:d.name.trim(), designation:d.designation, mobile:d.mobile.trim()});
       if (save()) toast('প্রোফাইল সংরক্ষিত হয়েছে');
       render();
     });
@@ -5853,6 +5915,7 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^mt[A-Z]/.test(k))) return mtClick(ds);
   if (Object.keys(ds).some(k => /^rp[A-Z]/.test(k))) return rpClick(ds);
   if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
+  if (Object.keys(ds).some(k => /^me[A-Z]/.test(k))) return meClick(ds);
   if (Object.keys(ds).some(k => /^wx[A-Z]/.test(k))) return wxClick(ds);
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
   if (ds.rtpart) { UI.rtPart = ds.rtpart; window.scrollTo(0, 0); return render(); }
@@ -6064,6 +6127,7 @@ if (FRESH && bkOk()) {
 }
 render();
 setTimeout(takeCameraResult, 800);
+setTimeout(() => { if (!FRESH) meCheck(); }, 2500);
 if (FRESH && !cloudOn()) setTimeout(bkWelcomeSheet, 600);
 if (cloudOn()) setTimeout(() => cloudSync(), 5000);
 else if (bkOk()) setTimeout(() => flushBackup(true), 4000);
