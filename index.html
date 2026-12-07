@@ -414,7 +414,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.4';
+const WEB_VERSION = '9.5';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2597,12 +2597,17 @@ function gpfRefresh(){
 const TERMS = [['t1','প্রথম প্রান্তিক'],['t2','দ্বিতীয় প্রান্তিক'],['t3','চূড়ান্ত প্রান্তিক']];
 const TERM_NAME = Object.fromEntries(TERMS);
 const RELIGION_SUBJ = {islam:'ইসলাম', hindu:'হিন্দু', buddha:'বৌদ্ধ', christ:'খ্রিষ্ট'};
+const RELIGION_SUBJ_IDS = Object.keys(RELIGION_SUBJ);
 const CO_SUBJ = new Set(['pe','art','music','arts']);
 // Marks for classes 1–5: physical & mental health education (50) and শিল্পকলা — arts & crafts with music — (50).
 // Lesson plans keep the separate subjects; only assessment uses this list.
 const CO_ASSESS = [['pe','শারীরিক ও মানসিক স্বাস্থ্য শিক্ষা','সহশিক্ষা'],['arts','শিল্পকলা','সহশিক্ষা']];
+/* classes 1–2 (2026 guideline): also সামাজিক ও প্রাথমিক বিজ্ঞান (সমন্বিত) and ধর্ম ও নৈতিক শিক্ষা — 100% continuous */
+const AS_LOW_EXTRA = [['sps','সামাজিক ও প্রাথমিক বিজ্ঞান (সমন্বিত)','সমন্বিত'], ...CORE35.filter(x => RELIGION_SUBJ_IDS.includes(x[0]))];
 function assessSubjectsFor(cls){
   if (cls === 'pre') return subjectsFor(cls);
+  if (cls === '1' || cls === '2') { const base = subjectsFor(cls).filter(([sid]) => !CO_SUBJ.has(sid)).filter(x => !x[3]);
+    return [...base, ...AS_LOW_EXTRA.filter(x => !base.some(b => b[0] === x[0])), ...CO_ASSESS, ...subjectsFor(cls).filter(x => x[3])]; }
   return [...subjectsFor(cls).filter(([sid]) => !CO_SUBJ.has(sid)).filter(x => !x[3]), ...CO_ASSESS, ...subjectsFor(cls).filter(x => x[3])];
 }
 // Grade points (Bangladesh primary): A+ 5, A 4, A- 3.5, B 3, C 2, D 1, F 0.
@@ -2613,6 +2618,7 @@ const gpaTxt = g => g == null ? '–' : bn(g.toFixed(2));
 function subjMax(cls, sid){
   if (cls !== 'pre' && (sid === 'pe' || sid === 'arts')) return {c:50, s:0};
   if (cls === 'pre' || CO_SUBJ.has(sid)) return {c:100, s:0};
+  if ((cls === '1' || cls === '2') && (sid === 'sps' || RELIGION_SUBJ[sid])) return {c:100, s:0};
   if (cls === '1' || cls === '2') return {c:50, s:50};
   return {c:30, s:70};
 }
