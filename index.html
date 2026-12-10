@@ -294,6 +294,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .apth{width:44px;height:44px;border-radius:10px;overflow:hidden;background:#F3E8EE;color:#B4235A;display:flex;align-items:center;justify-content:center;flex:none}.apth img{width:100%;height:100%;object-fit:cover}
 .tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
+#blockOv{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}.blkbox{background:#fff;border-radius:18px;padding:22px 18px;max-width:380px;width:100%;text-align:center}.admrow{background:#fff;border:1px solid #E3E8EF;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px}.admrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.admrow .t2{font-size:12.5px}.admrow .top>span{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
 .pfopt.on{border-color:#1E7F4F;background:#EEF8F2}.pfopt .grow{display:flex;flex-direction:column;gap:2px;min-width:0}.pfopt b{font-size:14px}.pfs{font-size:17px;color:#24364F}
@@ -415,7 +416,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.8';
+const WEB_VERSION = '9.9';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1088,6 +1089,151 @@ async function cloudSync(force, mode){
 function cloudPoll(){ clearInterval(cloudPollT); cloudPollT = setInterval(() => { if (document.visibilityState === 'visible') { if (UI.needRender) softRender(); cloudSync(); } }, 45000); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cloudSync(); });
 setTimeout(() => { if (cloudOn()) { cloudSync(); cloudPoll(); } }, 1500);
+/* ---------- কেন্দ্রীয় নিয়ন্ত্রণ: কতজন ব্যবহার করছে ও কাকে চালু/বন্ধ রাখা হবে ----------
+   Firestore:  registry/{uid}  (each signed-in user writes their own: school, devices, last seen)
+               control/{uid}   (admin only: blocked, approved, maxDevices)
+               config/app      (admin only: allowNew, maxDevices, message, contact)
+   Who is admin is decided by the Firestore rules (admin e-mail), not by the app. */
+const DEV_KEY = 'shikkhok_dev_v1', BLOCK_KEY = 'shikkhok_block_v1';
+const devId = () => { try { let d = localStorage.getItem(DEV_KEY); if (!d) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem(DEV_KEY, d); } return d; } catch(e) { return 'dx'; } };
+const fsRoot = path => `${FS_BASE}/${path}`;
+function fsVal(v){
+  if (!v) return null; if ('stringValue' in v) return v.stringValue; if ('integerValue' in v) return +v.integerValue; if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue; if ('timestampValue' in v) return Date.parse(v.timestampValue); if ('nullValue' in v) return null;
+  if ('mapValue' in v) return fsObj(v.mapValue.fields || {}); if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsVal); return null;
+}
+const fsObj = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, fsVal(v)]));
+function toFs(x){
+  if (x === null || x === undefined) return {nullValue:null}; if (typeof x === 'boolean') return {booleanValue:x};
+  if (typeof x === 'number') return Number.isInteger(x) ? {integerValue:String(x)} : {doubleValue:x};
+  if (typeof x === 'object') return {mapValue:{fields:Object.fromEntries(Object.entries(x).map(([k, v]) => [k, toFs(v)]))}};
+  return {stringValue:String(x)};
+}
+async function fsReq(path, opt = {}){
+  const r = await fetch(fsRoot(path), {...opt, headers:{'Content-Type':'application/json', Authorization:'Bearer ' + await idToken()}});
+  if (r.status === 404) return null;
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.status) || 'HTTP ' + r.status);
+  return j;
+}
+const fsGetObj = async path => { const j = await fsReq(path); return j ? fsObj(j.fields) : null; };
+async function fsPatch(path, obj){
+  const keys = Object.keys(obj), q = keys.map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k.split('.').map(p => /^[A-Za-z_][A-Za-z_0-9]*$/.test(p) ? p : '`' + p + '`').join('.'))).join('&');
+  const fields = {}; keys.forEach(k => { const parts = k.split('.'); let o = fields; parts.forEach((p, i) => { if (i === parts.length - 1) o[p] = toFs(obj[k]); else { o[p] = o[p] || {mapValue:{fields:{}}}; o = o[p].mapValue.fields; } }); });
+  return fsReq(path + '?' + q, {method:'PATCH', body:JSON.stringify({fields})});
+}
+let REG_BUSY = false;
+async function regPing(force){
+  if (!cloudOn() || REG_BUSY || !navigator.onLine) return;
+  let last = 0; try { last = +localStorage.getItem('shikkhok_reg_at') || 0; } catch(e) {}
+  if (!force && Date.now() - last < 3 * 3600 * 1000 && !blockState()) return;
+  REG_BUSY = true;
+  try {
+    const uid = CLOUD.uid, dev = devId();
+    const [reg, cfg, ctl] = await Promise.all([fsGetObj('registry/' + uid), fsGetObj('config/app').catch(() => null), fsGetObj('control/' + uid).catch(() => null)]);
+    const C = cfg || {}, K = ctl || {}, T = DB.teacher || {}, me = myInfo();
+    const isNew = !reg, devs = Object.assign({}, (reg && reg.devices) || {});
+    const pending = isNew ? C.allowNew === false : !!(reg.pending && !K.approved);
+    const now = Date.now(), d0 = devs[dev] || {first:now};
+    const upd = {email:CLOUD.email || '', school:T.school || '', emis:T.emis || '', upazila:T.upazila || '', district:T.district || '', name:me.name || '', designation:me.designation || '',
+      ver:WEB_VERSION, last:now, students:activeStudents().length, teachers:(DB.teachers || []).length, pending:pending, ['devices.' + dev]:{first:d0.first || now, last:now, name:me.name || '', ua:(navigator.userAgent || '').slice(0, 120)}};
+    if (isNew) upd.first = now;
+    await fsPatch('registry/' + uid, upd);
+    devs[dev] = {first:d0.first || now};
+    const maxD = +(K.maxDevices || C.maxDevices || 0), order = Object.entries(devs).sort((a, b) => (a[1].first || 0) - (b[1].first || 0)).map(x => x[0]);
+    let block = null;
+    if (K.blocked) block = {kind:'blocked', msg:K.note || ''};
+    else if (pending) block = {kind:'pending'};
+    else if (maxD && order.indexOf(dev) >= maxD) block = {kind:'devices', max:maxD};
+    if (block) { try { await fsReq('registry?pageSize=1'); block = null; } catch(e) {} } /* the admin is never locked out */
+    if (block) block.contact = C.contact || ''; if (block && C.message) block.cmsg = C.message;
+    setBlock(block);
+    try { localStorage.setItem('shikkhok_reg_at', String(Date.now())); } catch(e) {}
+  } catch(e) { /* rules not set yet, or offline: the app keeps working */ }
+  REG_BUSY = false;
+}
+const blockState = () => { try { return JSON.parse(localStorage.getItem(BLOCK_KEY) || 'null'); } catch(e) { return null; } };
+function setBlock(b){ try { if (b) localStorage.setItem(BLOCK_KEY, JSON.stringify(b)); else localStorage.removeItem(BLOCK_KEY); } catch(e) {} blockPaint(); }
+function blockPaint(){
+  let el = document.getElementById('blockOv'); const b = cloudOn() ? blockState() : null;
+  if (!b) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'blockOv'; el.setAttribute('role', 'alertdialog'); document.body.appendChild(el); }
+  const T = {blocked:['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'কর্তৃপক্ষ এই অ্যাকাউন্টে অ্যাপ ব্যবহার বন্ধ রেখেছেন।'], pending:['অনুমোদনের অপেক্ষায়', 'নতুন অ্যাকাউন্ট চালু হতে কর্তৃপক্ষের অনুমোদন লাগবে। অনুমোদন পেলে নিজে থেকে চালু হবে।'], devices:['ডিভাইসের সীমা পূর্ণ', `এই অ্যাকাউন্টে সর্বোচ্চ ${bn(b.max || 1)}টি ফোনে অ্যাপ চালানো যায়।`]}[b.kind] || ['ব্যবহার বন্ধ', ''];
+  el.innerHTML = `<div class="blkbox"><div style="font-size:44px">🔒</div><h2 style="font-size:20px;margin:6px 0">${T[0]}</h2><p class="t2" style="font-size:14px;line-height:1.7">${T[1]}${b.msg ? '<br>' + esc(b.msg) : ''}${b.cmsg ? '<br>' + esc(b.cmsg) : ''}</p>
+    ${b.contact ? `<p style="font-size:14px;margin-top:6px">যোগাযোগ: <b>${esc(b.contact)}</b></p>` : ''}<p class="t2" style="font-size:12.5px;margin-top:6px">${esc(CLOUD.email || '')}</p>
+    <button class="btn big solid full" id="blkRetry" style="margin-top:12px">আবার যাচাই করুন</button><button class="btn big full" id="blkOut" style="margin-top:8px">লগআউট</button></div>`;
+  el.querySelector('#blkRetry').onclick = () => { toast('যাচাই করা হচ্ছে…'); regPing(true); };
+  el.querySelector('#blkOut').onclick = () => { CLOUD = {email:CLOUD.email}; cloudSave(); setBlock(null); render(); toast('লগআউট হয়েছে'); };
+}
+setTimeout(() => { blockPaint(); regPing(); }, 2000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') regPing(); });
+/* ---- admin panel ---- */
+async function admCheck(){
+  if (!cloudOn() || UI.isAdmin !== undefined) return;
+  UI.isAdmin = false;
+  try { await fsReq('registry?pageSize=1'); UI.isAdmin = true; if (location.hash.slice(1) === 'settings') softRender(); } catch(e) {}
+}
+async function admLoad(){
+  UI.adm = UI.adm || {}; UI.adm.busy = true; render();
+  try {
+    const list = async col => { const out = []; let page = ''; do { const j = await fsReq(`${col}?pageSize=300${page ? '&pageToken=' + encodeURIComponent(page) : ''}`); (j && j.documents || []).forEach(d => out.push({id:d.name.split('/').pop(), ...fsObj(d.fields)})); page = j && j.nextPageToken || ''; } while (page); return out; };
+    const [reg, ctl, cfg] = await Promise.all([list('registry'), list('control').catch(() => []), fsGetObj('config/app').catch(() => null)]);
+    UI.adm = {reg, ctl:Object.fromEntries(ctl.map(c => [c.id, c])), cfg:cfg || {}, at:Date.now(), q:UI.adm.q || '', f:UI.adm.f || 'all'};
+  } catch(e) { UI.adm = {err:/PERMISSION/.test(e.message) ? 'perm' : 'net'}; }
+  render();
+}
+function adminView(){
+  const A = UI.adm || {}, head = innerHeader('অ্যাডমিন প্যানেল', 'users', '#1F2937');
+  if (!A.reg && !A.err) { if (!A.busy) setTimeout(admLoad, 0); return head + '<div class="sec" style="padding-top:16px"><div class="card empty"><p class="t2">তথ্য আনা হচ্ছে…</p></div></div>'; }
+  if (A.err) return head + `<div class="sec" style="padding-top:16px"><div class="card empty"><p class="t2" style="font-size:14px;line-height:1.7">${A.err === 'perm' ? 'এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই। Firestore Rules-এ অ্যাডমিনের ইমেইল ঠিক আছে কিনা দেখুন।' : 'তথ্য আনা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন।'}</p><button class="btn" data-adm-reload>আবার চেষ্টা</button></div></div>`;
+  const now = Date.now(), day = 864e5, C = A.cfg || {}, st = r => { const k = A.ctl[r.id] || {}; return k.blocked ? 'blocked' : (r.pending && !k.approved) ? 'pending' : 'active'; };
+  const all = A.reg, a7 = all.filter(r => now - (r.last || 0) < 7 * day).length, a30 = all.filter(r => now - (r.last || 0) < 30 * day).length;
+  const devN = all.reduce((t, r) => t + Object.keys(r.devices || {}).length, 0), pend = all.filter(r => st(r) === 'pending').length, blk = all.filter(r => st(r) === 'blocked').length;
+  const q = (A.q || '').trim().toLowerCase();
+  const rows = all.filter(r => (A.f === 'all' || st(r) === A.f) && (!q || [r.email, r.school, r.name, r.upazila, r.district, r.emis].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.last || 0) - (a.last || 0));
+  const box = (l, v, c, bg) => `<div class="elbox" style="background:${bg}"><span>${l}</span><b style="color:${c}">${bn(v)}</b></div>`;
+  const ago = t => { if (!t) return '—'; const d = Math.floor((now - t) / day); return d <= 0 ? 'আজ' : d === 1 ? 'গতকাল' : bn(d) + ' দিন আগে'; };
+  const stChip = s => s === 'blocked' ? pill('বন্ধ', '#B42318', '#FDE8E6') : s === 'pending' ? pill('অপেক্ষমাণ', '#7A4A00', '#FFF1D6') : pill('চালু', '#17663F', '#E3F4EA');
+  return head + `<div class="sec" style="padding-top:16px">
+    <div class="elgrid" style="grid-template-columns:repeat(3,1fr)">${box('মোট অ্যাকাউন্ট', all.length, '#1F4E8C', '#EEF3F8')}${box('৭ দিনে সক্রিয়', a7, '#17663F', '#E8F5EE')}${box('৩০ দিনে সক্রিয়', a30, '#17663F', '#E8F5EE')}
+      ${box('মোট ফোন/ডিভাইস', devN, '#1F4E8C', '#EEF3F8')}${box('অপেক্ষমাণ', pend, '#7A4A00', '#FFF6E5')}${box('বন্ধ', blk, '#B42318', '#FDE8E6')}</div>
+    <div class="card" style="gap:10px"><b style="font-size:15px">সাধারণ নিয়ন্ত্রণ</b>
+      <button class="tgchk${C.allowNew === false ? '' : ' on'}" data-adm-new><span class="pschk${C.allowNew === false ? '' : ' on'}" aria-hidden="true">${C.allowNew === false ? '' : '✓'}</span><span class="grow"><b>নতুন অ্যাকাউন্ট নিজে থেকে চালু হবে</b><span class="t2" style="font-size:12px">টিক তুলে দিলে নতুন অ্যাকাউন্ট আপনার অনুমোদন ছাড়া চলবে না</span></span></button>
+      <div class="row2"><div class="field"><label for="admMaxD">প্রতি অ্যাকাউন্টে সর্বোচ্চ ফোন (০ = সীমা নেই)</label><input id="admMaxD" inputmode="numeric" maxlength="2" value="${bn(C.maxDevices || 0)}"></div><div class="field"><label for="admContact">যোগাযোগের নম্বর/ইমেইল</label><input id="admContact" maxlength="60" value="${esc(C.contact || '')}"></div></div>
+      <div class="field"><label for="admMsg">বন্ধ থাকলে যে বার্তা দেখাবে</label><input id="admMsg" maxlength="160" value="${esc(C.message || '')}"></div>
+      <button class="btn solid" data-adm-cfg>সংরক্ষণ</button></div>
+    <div class="chips" role="tablist">${[['all','সব'],['active','চালু'],['pending','অপেক্ষমাণ'],['blocked','বন্ধ']].map(([k, l]) => `<button class="${A.f === k ? 'on' : ''}" data-adm-f="${k}">${l}</button>`).join('')}</div>
+    <div class="row2"><input id="admQ" class="psin" value="${esc(A.q || '')}" placeholder="ইমেইল, বিদ্যালয়, উপজেলা দিয়ে খুঁজুন"><button class="btn" data-adm-reload>হালনাগাদ</button></div>
+    <div class="list">${rows.map(r => { const s = st(r), k = A.ctl[r.id] || {}, dn = Object.keys(r.devices || {}).length;
+      return `<div class="admrow"><div class="top"><b style="font-size:14px;word-break:break-all">${esc(r.email || r.id)}</b>${stChip(s)}</div>
+        <span class="t2">${esc(r.school || '(বিদ্যালয়ের নাম নেই)')}${r.emis ? ' · ' + esc(bn(r.emis)) : ''}</span>
+        <span class="t2">${esc([r.name, r.designation].filter(Boolean).join(', '))}${r.upazila || r.district ? ' · ' + esc([r.upazila, r.district].filter(Boolean).join(', ')) : ''}</span>
+        <span class="t2">ফোন ${bn(dn)}টি${k.maxDevices ? ` (সীমা ${bn(k.maxDevices)})` : ''} · শিক্ষার্থী ${bn(r.students || 0)} · সংস্করণ ${esc(bn(r.ver || ''))} · শেষ ব্যবহার ${ago(r.last)}</span>
+        <div class="row2" style="margin-top:6px">${s === 'pending' ? `<button class="btn solid" data-adm-ok="${r.id}">অনুমোদন দিন</button>` : `<button class="btn ${s === 'blocked' ? 'solid' : 'danger'}" data-adm-blk="${r.id}">${s === 'blocked' ? 'চালু করুন' : 'বন্ধ করুন'}</button>`}<button class="btn" data-adm-dev="${r.id}">ফোনের সীমা</button></div></div>`; }).join('') || '<div class="card empty"><p class="t2">কিছু পাওয়া যায়নি।</p></div>'}</div>
+    <button class="btn big full" data-adm-print>${ic('doc', 18)} ব্যবহারকারীর তালিকা প্রিন্ট / PDF</button>
+    <p class="hint">শুধু অনলাইনে লগইন করা অ্যাকাউন্টগুলো এখানে গোনা হয়। লগইন না করে অ্যাপ চালালে তা এখানে আসে না এবং বন্ধ করা যায় না। শেষ হালনাগাদ: ${esc(bkWhen(A.at))}</p></div>`;
+}
+async function admSetCtl(uid, obj){ try { await fsPatch('control/' + uid, obj); UI.adm.ctl[uid] = Object.assign(UI.adm.ctl[uid] || {}, obj); toast('সংরক্ষিত হয়েছে'); render(); } catch(e) { toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন'); } }
+function admClick(ds){
+  const A = UI.adm || {};
+  if ('admReload' in ds) return admLoad();
+  if (ds.admF) { A.f = ds.admF; return render(); }
+  if ('admNew' in ds) { A.cfg.allowNew = A.cfg.allowNew === false; return render(); }
+  if ('admCfg' in ds) { const g = id => (document.getElementById(id) || {}).value || ''; const c = {allowNew:A.cfg.allowNew !== false, maxDevices:Math.max(0, parseInt(toEn(g('admMaxD'))) || 0), contact:g('admContact').trim(), message:g('admMsg').trim()};
+    return fsPatch('config/app', c).then(() => { A.cfg = c; toast('সাধারণ নিয়ন্ত্রণ সংরক্ষিত হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন')); }
+  if (ds.admOk) return admSetCtl(ds.admOk, {approved:true, blocked:false});
+  if (ds.admBlk) { const k = A.ctl[ds.admBlk] || {}, r = A.reg.find(x => x.id === ds.admBlk) || {};
+    if (k.blocked) return admSetCtl(ds.admBlk, {blocked:false, approved:true});
+    return confirmSheet('এই অ্যাকাউন্ট বন্ধ করবেন?', `${esc(r.email || '')} — এই অ্যাকাউন্টের সব ফোনে অ্যাপ বন্ধ হয়ে যাবে (পরের বার ইন্টারনেট পেলে)। তথ্য মুছবে না; পরে আবার চালু করা যায়।`, 'বন্ধ করুন', () => admSetCtl(ds.admBlk, {blocked:true})); }
+  if (ds.admDev) { const k = A.ctl[ds.admDev] || {}, r = A.reg.find(x => x.id === ds.admDev) || {};
+    return openSheet(`<h2 style="font-size:18px">ফোনের সীমা</h2><p class="t2" style="font-size:13px;margin:4px 0 10px">${esc(r.email || '')} — এখন ${bn(Object.keys(r.devices || {}).length)}টি ফোনে ব্যবহার হচ্ছে। সীমার বেশি হলে পরে যোগ হওয়া ফোনগুলো বন্ধ থাকবে।</p>
+      <div class="field"><label for="admDv">সর্বোচ্চ ফোন (০ = সাধারণ নিয়ম)</label><input id="admDv" inputmode="numeric" maxlength="2" value="${bn(k.maxDevices || 0)}"></div>
+      <div class="row2"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-adm-devsave="${ds.admDev}">সংরক্ষণ</button></div>`); }
+  if (ds.admDevsave) { const n = Math.max(0, parseInt(toEn((document.getElementById('admDv') || {}).value || '0')) || 0); closeSheet(); return admSetCtl(ds.admDevsave, {maxDevices:n}); }
+  if ('admPrint' in ds) { const rows = (A.reg || []).slice().sort((a, b) => (a.district || '').localeCompare(b.district || '') || (a.school || '').localeCompare(b.school || ''));
+    const css = `@page{size:A4 landscape;margin:10mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;margin:0}h2{text-align:center;font-size:18px;margin:0 0 8px}table{width:100%;border-collapse:collapse;border:2px solid #000}th,td{border:1.2px solid #000;padding:4px;font-size:11.5px;text-align:left}th{background:#E6E6E6;-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+    return printDoc('ব্যবহারকারী', `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>ব্যবহারকারী</title><style>${css}</style></head><body><h2>অ্যাপ ব্যবহারকারীর তালিকা — মোট ${bn(rows.length)} (${dFmt(todayISO())})</h2><table><tr><th>ক্রম</th><th>ইমেইল</th><th>বিদ্যালয়</th><th>ইএমআইএস</th><th>শিক্ষক</th><th>উপজেলা, জেলা</th><th>ফোন</th><th>শিক্ষার্থী</th><th>শেষ ব্যবহার</th><th>অবস্থা</th></tr>${rows.map((r, i) => { const k = A.ctl[r.id] || {}; return `<tr><td>${bn(i + 1)}</td><td>${esc(r.email || '')}</td><td>${esc(r.school || '')}</td><td>${esc(bn(r.emis || ''))}</td><td>${esc(r.name || '')}</td><td>${esc([r.upazila, r.district].filter(Boolean).join(', '))}</td><td>${bn(Object.keys(r.devices || {}).length)}</td><td>${bn(r.students || 0)}</td><td>${r.last ? dFmt(new Date(r.last - new Date(r.last).getTimezoneOffset() * 6e4).toISOString().slice(0, 10)) : ''}</td><td>${k.blocked ? 'বন্ধ' : r.pending && !k.approved ? 'অপেক্ষমাণ' : 'চালু'}</td></tr>`; }).join('')}</table></body></html>`); }
+}
+function bindAdmin(){ const q = document.getElementById('admQ'); let t; if (q) q.addEventListener('input', () => { UI.adm.q = q.value; clearTimeout(t); t = setTimeout(() => { render(); const e = document.getElementById('admQ'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }, 350); }); }
 async function cloudFetch(){
   const doc = await fsGetDoc('meta'); if (!doc) return null; const M = metaInfo(doc);
   const db = JSON.parse(await getParts(M.dbP, M.dbN)), photos = M.phN ? JSON.parse(await getParts(M.phP, M.phN)) : {};
@@ -1104,7 +1250,7 @@ async function cloudRestore(ask){
 }
 // Right after logging in: merge by default, or pick one side.
 async function afterLogin(){
-  await baseClear(); cloudPoll();
+  await baseClear(); cloudPoll(); UI.isAdmin = undefined; regPing(true);
   let m = null; try { m = await fsGetDoc('meta'); } catch(e) {}
   const localEmpty = FRESH || (!activeStudents().length && DB.teachers.length <= 1 && !DB.plans.length);
   if (!m) { cloudSync(true); return toast('লগইন হয়েছে — এই ফোনের তথ্য অনলাইনে রাখা হচ্ছে'); }
@@ -3285,6 +3431,7 @@ function settings(){
   return topHeader('সেটিংস','gear') + `
   <div class="sec" style="padding-top:16px">
     ${cloudCard()}
+    ${cloudOn() && (admCheck(), UI.isAdmin) ? `<button class="lrow" data-go="admin"><span class="ib" style="background:#1F2937">${ic('users',20)}</span><span class="grow"><span class="t1">অ্যাডমিন প্যানেল</span><span class="t2">কতজন ব্যবহার করছে, চালু/বন্ধ নিয়ন্ত্রণ</span></span>${ic('chev',20)}</button>` : ''}
     <button class="lrow" data-me-open><span class="ib" style="background:#1E7F4F">${ic('user',20)}</span><span class="grow"><span class="t1">এই ফোনের ব্যবহারকারী</span><span class="t2">${meT() ? esc(meT().name) + ' — বদলাতে চাপুন' : 'এখনো বাছাই করা হয়নি — চাপুন'}</span></span>${ic('chev',20)}</button>
     <div class="card" style="gap:10px"><h2 style="font-size:16px">শ্রেণি যোগ করুন</h2>
       <p class="t2" style="font-size:13px;line-height:1.6">উন্নীত বিদ্যালয় হলে ৬ষ্ঠ থেকে ১০ম শ্রেণি চালু করুন। চালু করা শ্রেণি শিক্ষার্থী তালিকা, হাজিরা, রুটিন, মূল্যায়ন, পরীক্ষা ও অন্যান্য সব জায়গায় আসবে।</p>
@@ -5977,12 +6124,12 @@ const ROUTE_ALIAS = {'student-profile':'students'};
 function render(){
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
-  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='annual-plan' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
+  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
   if (r !== UI.lastRoute) { if (r === 'teacher-att' || r === 'student-att') UI.attView = 'day'; UI.lastRoute = r; }
   const inner = !TOP.includes(r);
   $app.classList.toggle('inner', inner);
   $nav.style.display = inner ? 'none' : 'grid';
-  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, outreach:outreachView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
+  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, admin:adminView, outreach:outreachView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
   $app.innerHTML = (views[r] || (() => placeholder(r)))();
   $nav.innerHTML = NAV.map(n => `<button class="${n[0]===r?'on':''}" data-go="${n[0]}" aria-label="${n[1]}" ${n[0]===r?'aria-current="page"':''}><span class="p">${ic(n[2])}</span>${n[1]}</button>`).join('');
   bindView(r);
@@ -6051,6 +6198,7 @@ function bindView(r){
   if (r === 'mother-meet' || r === 'guardian-meet') bindMeetings();
   if (r === 'reports') bindReports();
   if (r === 'annual-plan') bindAnnual();
+  if (r === 'admin') bindAdmin();
   if (r === 'outreach') bindOutreach();
   if (r === 'home') setTimeout(() => wxFetch(), 300);
   if (r === 'settings') pfCheck();
@@ -6127,6 +6275,7 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^hol[A-Z]/.test(k))) return holClick(ds);
   if (Object.keys(ds).some(k => /^mt[A-Z]/.test(k))) return mtClick(ds);
   if (Object.keys(ds).some(k => /^rp[A-Z]/.test(k))) return rpClick(ds);
+  if (Object.keys(ds).some(k => /^adm[A-Z]/.test(k))) return admClick(ds);
   if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
   if (Object.keys(ds).some(k => /^(or|sv|hv)[A-Z]/.test(k))) return orClick(ds);
   if (Object.keys(ds).some(k => /^me[A-Z]/.test(k))) return meClick(ds);
