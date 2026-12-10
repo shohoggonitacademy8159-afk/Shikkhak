@@ -416,7 +416,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.9';
+const WEB_VERSION = '10.0';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1168,8 +1168,8 @@ setTimeout(() => { blockPaint(); regPing(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') regPing(); });
 /* ---- admin panel ---- */
 async function admCheck(){
-  if (!cloudOn() || UI.isAdmin !== undefined) return;
-  UI.isAdmin = false;
+  if (!cloudOn() || UI.isAdmin || Date.now() - (UI.admAt || 0) < 15000) return;
+  UI.admAt = Date.now(); if (UI.isAdmin === undefined) UI.isAdmin = false;
   try { await fsReq('registry?pageSize=1'); UI.isAdmin = true; if (location.hash.slice(1) === 'settings') softRender(); } catch(e) {}
 }
 async function admLoad(){
