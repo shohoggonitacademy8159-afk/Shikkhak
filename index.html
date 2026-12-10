@@ -288,6 +288,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .extab{border-collapse:collapse;width:100%;min-width:100%;background:#fff;font-size:13px}.extab th,.extab td{border:1px solid #CBD6E2;padding:3px;text-align:center}.extab th{background:#EEF3F0;font-size:13px;padding:6px 3px}
 .extab td.exd{min-width:118px;text-align:left}.extab td.exd input{width:100%;font:inherit;font-size:12.5px;border:1px solid #CBD6E2;border-radius:8px;padding:5px 4px;background:#fff}.extab td.exd small{display:block;font-size:11.5px;color:var(--mute);padding:1px 2px}
 .exc{width:100%;min-width:62px;min-height:44px;border:0;border-radius:8px;background:#F6F8FA;font:inherit;font-size:12px;font-weight:600;color:var(--ink);padding:3px;line-height:1.25}.exc.on{background:#E3F4EA;color:#17663F}.exc .plus{color:#9AA8B8;font-size:18px}
+.svchk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding-top:22px}.svchk input{width:20px;height:20px}
 .apadd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.apadd .btn{flex-direction:column;gap:4px;min-height:68px;font-size:13.5px}
 .aprow{display:flex;align-items:center;border-top:1px solid #EDF2EF}.aprow:first-child{border-top:0}.apmain{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:9px 10px;font:inherit;color:var(--ink);text-align:left;min-width:0;cursor:pointer}.apmain .grow{display:flex;flex-direction:column;min-width:0}.apmain .t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .apth{width:44px;height:44px;border-radius:10px;overflow:hidden;background:#F3E8EE;color:#B4235A;display:flex;align-items:center;justify-content:center;flex:none}.apth img{width:100%;height:100%;object-fit:cover}
@@ -414,7 +415,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.5';
+const WEB_VERSION = '9.6';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1195,6 +1196,7 @@ const FEATURES_A = [
   ['teacher-att','teacher','#1E8A55','শিক্ষক উপস্থিতি','দৈনিক হাজিরা ও আগমন-প্রস্থান'],
   ['student-att','students','#2563C9','শিক্ষার্থী উপস্থিতি','শ্রেণিভিত্তিক দৈনিক হাজিরা'],
   ['parent-sms','mega','#0F766E','দৈনিক আপডেট ও অভিভাবক SMS','বাড়ির কাজ, শিখন অবস্থা ও SMS'],
+  ['outreach','family','#9A3412','শিশু জরিপ, হোম ভিজিট ও উঠান বৈঠক','জরিপ ফরম ও অভিভাবক সংযোগ'],
   ['annual-plan','plan','#0F766E','বার্ষিক কর্মপরিকল্পনা','লেখা, ছবি ও PDF'],
   ['mother-meet','mother','#B4235A','মা সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['guardian-meet','family','#0369A1','অভিভাবক সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
@@ -4755,7 +4757,9 @@ const MT_KIND = {
   mother:   {title:'মা সমাবেশ', who:'মা', whoLong:'মায়ের নাম', color:'#B4235A', route:'mother-meet',
     agenda:['শিশুর নিয়মিত বিদ্যালয়ে উপস্থিতি ও সময়মতো আসা','বাড়িতে পড়াশোনায় মায়ের সহায়তা ও বাড়ির কাজ দেখা','শিশুর পুষ্টি, স্বাস্থ্য ও পরিষ্কার-পরিচ্ছন্নতা','ঝরে পড়া রোধ ও বাল্যবিবাহ প্রতিরোধ','মূল্যায়নের ফলাফল ও শিখন অগ্রগতি','উপবৃত্তি ও মিড-ডে মিল','মোবাইল ফোন ও স্ক্রিন ব্যবহারে সতর্কতা','নিরাপদ চলাচল ও সড়ক নিরাপত্তা']},
   guardian: {title:'অভিভাবক সমাবেশ', who:'অভিভাবক', whoLong:'অভিভাবকের নাম', color:'#0369A1', route:'guardian-meet',
-    agenda:['শিক্ষার্থীদের নিয়মিত উপস্থিতি নিশ্চিতকরণ','মূল্যায়নের ফলাফল ও শিখন অগ্রগতি পর্যালোচনা','বাড়িতে পড়াশোনার পরিবেশ ও বাড়ির কাজ','বিদ্যালয়ের উন্নয়ন ও শিখন পরিবেশ','উপবৃত্তি ও মিড-ডে মিল','ঝরে পড়া রোধ ও ভর্তি','শিক্ষার্থীদের নিরাপত্তা ও শৃঙ্খলা','সহপাঠ্যক্রমিক কার্যক্রম ও খেলাধুলা']}
+    agenda:['শিক্ষার্থীদের নিয়মিত উপস্থিতি নিশ্চিতকরণ','মূল্যায়নের ফলাফল ও শিখন অগ্রগতি পর্যালোচনা','বাড়িতে পড়াশোনার পরিবেশ ও বাড়ির কাজ','বিদ্যালয়ের উন্নয়ন ও শিখন পরিবেশ','উপবৃত্তি ও মিড-ডে মিল','ঝরে পড়া রোধ ও ভর্তি','শিক্ষার্থীদের নিরাপত্তা ও শৃঙ্খলা','সহপাঠ্যক্রমিক কার্যক্রম ও খেলাধুলা']},
+  yard:     {title:'উঠান বৈঠক', who:'অভিভাবক', whoLong:'অভিভাবকের নাম', color:'#9A3412', route:'outreach',
+    agenda:['শিশুদের নিয়মিত বিদ্যালয়ে পাঠানো','ঝরে পড়া রোধ ও ভর্তিযোগ্য শিশুর ভর্তি','বাড়িতে পড়াশোনার পরিবেশ','বাল্যবিবাহ ও শিশুশ্রম প্রতিরোধ','শিশুর স্বাস্থ্য, পুষ্টি ও পরিচ্ছন্নতা','উপবৃত্তি ও মিড-ডে মিল','মোবাইল ফোন ব্যবহারে সতর্কতা','নিরাপদ চলাচল']}
 };
 const mtList = () => (DB.meetings = Array.isArray(DB.meetings) ? DB.meetings : []);
 function mtState(kind){ psData(); if (!UI.mt || UI.mt.kind !== kind) UI.mt = {kind, id:null, tab:'info', cls:'all', q:''}; return UI.mt; }
@@ -4764,14 +4768,16 @@ const mtWhoName = (s, kind) => kind === 'mother' ? (s.mother || '') : (s.father 
 /* who actually came for a student: guardian meetings may be attended by the father, the mother or someone else */
 const MT_RELS = ['চাচা','চাচি','মামা','মামি','দাদা','দাদি','নানা','নানি','ভাই','বোন','খালা','ফুপু','অভিভাবক'];
 function mtWho(m, s){
-  if (m.kind !== 'guardian') return {name:s.mother || '', rel:'মা', k:'mother'};
+  if (m.kind === 'mother') return {name:s.mother || '', rel:'মা', k:'mother'};
   const w = (m.who || {})[s.id];
   if (w && w.k === 'other') return {name:w.name || '', rel:w.rel || 'অন্যান্য', k:'other'};
   if (w && w.k === 'mother') return {name:s.mother || '', rel:'মা', k:'mother'};
   return s.father || !s.mother ? {name:s.father || '', rel:'বাবা', k:'father'} : {name:s.mother, rel:'মা', k:'mother'};
 }
+const mtAreaKey = x => (x || '').replace(/\s+/g, '').toLowerCase();
 function mtStudents(m){
-  return activeStudents().filter(s => !m.classes.length || m.classes.includes(s.cls))
+  const ar = mtAreaKey(m.area);
+  return activeStudents().filter(s => (!m.classes.length || m.classes.includes(s.cls)) && (!ar || mtAreaKey(stAddr(s)).includes(ar)))
     .sort((a, b) => CLASSES.findIndex(c => c[0] === a.cls) - CLASSES.findIndex(c => c[0] === b.cls) || (parseInt(toEn(a.roll)) || 999) - (parseInt(toEn(b.roll)) || 999));
 }
 /* one mother / guardian may have several children: count people by name + phone */
@@ -4783,20 +4789,20 @@ function mtPeople(m, onlyPresent){
 function mtNew(kind){
   const head = DB.teachers.find(t => isHeadT(t));
   let dt = todayISO(); for (let i = 0; i < 30 && isHoliday(dt); i++) { const x = new Date(dt + 'T00:00:00'); x.setDate(x.getDate() + 1); dt = new Date(x - x.getTimezoneOffset()*60000).toISOString().slice(0,10); }
-  const m = {id:uid(), kind, date:dt, time:'11:00', venue:'বিদ্যালয় প্রাঙ্গণ', classes:[], chair:head ? head.name : '', guest:'', agenda:MT_KIND[kind].agenda.slice(0, 4), decisions:'', present:{}, created:Date.now()};
+  const m = {id:uid(), kind, date:dt, time:'11:00', venue:kind === 'yard' ? '' : 'বিদ্যালয় প্রাঙ্গণ', area:'', classes:[], chair:head ? head.name : '', guest:'', agenda:MT_KIND[kind].agenda.slice(0, 4), decisions:'', present:{}, created:Date.now()};
   mtList().unshift(m); save(); return m;
 }
 
-function meetingsView(kind){
-  const K = MT_KIND[kind], U = mtState(kind), head = innerHeader(K.title, kind === 'mother' ? 'mother' : 'family', K.color);
+function meetingsView(kind, tabsOut){
+  const K = MT_KIND[kind], U = mtState(kind), head = tabsOut ? innerHeader('শিশু জরিপ ও অভিভাবক সংযোগ', 'family', '#9A3412') : innerHeader(K.title, kind === 'mother' ? 'mother' : 'family', K.color), pre = tabsOut || '';
   const m = U.id && mtGet(U.id);
   if (!m) {
     const list = mtList().filter(x => x.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
-    return head + `<div class="sec" style="padding-top:16px">
+    return head + `<div class="sec" style="padding-top:16px">${pre}
       <button class="btn big solid full" data-mt-new="${kind}">+ নতুন ${K.title}</button>
       ${list.length ? `<div class="list">${list.map(x => { const tot = mtStudents(x).length, pr = Object.keys(x.present).filter(id => mtStudents(x).some(s => s.id === id)).length;
         return `<button class="holrow" data-mt-open="${x.id}"><span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${dFmt(x.date)} (${WD_BN[wdOf(x.date)]})</span>
-          <span class="t2">${x.classes.length ? x.classes.map(c => PS_CLS[c]).join(', ') + ' শ্রেণি' : 'সব শ্রেণি'} · উপস্থিত ${bn(mtPeople(x, true))} জন ${K.who} (শিক্ষার্থী ${bn(pr)}/${bn(tot)})</span></span><span style="color:var(--mute)">${ic('chev', 20)}</span></button>`; }).join('')}</div>`
+          <span class="t2">${x.area ? esc(x.area) + ' · ' : ''}${x.classes.length ? x.classes.map(c => PS_CLS[c]).join(', ') + ' শ্রেণি' : 'সব শ্রেণি'} · উপস্থিত ${bn(mtPeople(x, true))} জন ${K.who} (শিক্ষার্থী ${bn(pr)}/${bn(tot)})</span></span><span style="color:var(--mute)">${ic('chev', 20)}</span></button>`; }).join('')}</div>`
         : `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">এখনো কোনো ${K.title} যোগ করা হয়নি। নতুন সমাবেশ খুললে শিক্ষার্থীদের তালিকা থেকে ${K.whoLong}, শ্রেণি, রোল ও মোবাইল নম্বর নিজে থেকে চলে আসবে।</p></div>`}
       ${activeStudents().some(s => !mtWhoName(s, kind)) ? `<p class="hint">কিছু শিক্ষার্থীর প্রোফাইলে ${kind === 'mother' ? 'মাতার' : 'পিতা/মাতার'} নাম নেই — শিক্ষার্থী তালিকা থেকে যোগ করলে এখানে দেখাবে।</p>` : ''}
     </div>`;
@@ -4804,7 +4810,7 @@ function meetingsView(kind){
   const tabs = `<div class="tabs2" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="tablist">${[['info','তথ্য ও আলোচ্যসূচি'],['att','উপস্থিতি'],['out','প্রিন্ট ও SMS']].map(([k, l]) => `<button role="tab" class="${U.tab === k ? 'on' : ''}" data-mt-tab="${k}">${l}</button>`).join('')}</div>`;
   const top = `<div class="top" style="margin:0 2px"><button class="btn" data-mt-back style="min-height:38px">${ic('back', 16)} সব সমাবেশ</button><b style="font-size:14px">${dFmt(m.date)}</b></div>`;
   const body = U.tab === 'att' ? mtAttView(m) : U.tab === 'out' ? mtOutView(m) : mtInfoView(m);
-  return head + `<div class="sec" style="padding-top:16px">${top}${tabs}${body}</div>`;
+  return head + `<div class="sec" style="padding-top:16px">${pre}${top}${tabs}${body}</div>`;
 }
 function mtInfoView(m){
   const K = MT_KIND[m.kind], cl = classesWithStudents(), hol = holidayOf(m.date);
@@ -4812,7 +4818,8 @@ function mtInfoView(m){
   return `
     <div class="row2"><div class="field"><label for="mtDate">তারিখ</label><input type="date" id="mtDate" value="${m.date}"></div><div class="field"><label for="mtTime">সময়</label><input type="time" id="mtTime" value="${m.time || ''}"></div></div>
     ${hol ? `<p class="rtwarn" style="font-weight:600">এদিন ছুটি: ${esc(hol.name)} — তারিখ দেখে নিন।</p>` : ''}
-    <div class="field"><label for="mtVenue">স্থান</label><input id="mtVenue" value="${esc(m.venue || '')}" maxlength="80"></div>
+    <div class="field"><label for="mtVenue">স্থান</label><input id="mtVenue" value="${esc(m.venue || '')}" maxlength="80"${m.kind === 'yard' ? ' placeholder="যেমন: করিম মিয়ার বাড়ির উঠান"' : ''}></div>
+    ${m.kind === 'yard' ? `<div class="field"><label for="mtArea">গ্রাম / পাড়া (এই এলাকার শিক্ষার্থীরা তালিকায় আসবে)</label><input id="mtArea" value="${esc(m.area || '')}" maxlength="60" placeholder="শিক্ষার্থীর ঠিকানায় যে নাম আছে, যেমন: পূর্বপাড়া"></div>` : ''}
     <div class="row2"><div class="field"><label for="mtChair">সভাপতি</label><input id="mtChair" value="${esc(m.chair || '')}" maxlength="80" placeholder="প্রধান শিক্ষক / এসএমসি সভাপতি"></div><div class="field"><label for="mtGuest">প্রধান অতিথি (ঐচ্ছিক)</label><input id="mtGuest" value="${esc(m.guest || '')}" maxlength="80"></div></div>
     <div class="card" style="gap:8px"><b style="font-size:14px">কোন শ্রেণির ${K.who}দের নিয়ে</b>
       <div class="rtpick" style="grid-template-columns:repeat(4,1fr)"><button class="${!m.classes.length ? 'on' : ''}" data-mt-cls="all">সব শ্রেণি</button>${cl.map(([k, l]) => `<button class="${m.classes.includes(k) ? 'on' : ''}" data-mt-cls="${k}">${PS_CLS[k]}</button>`).join('')}</div>
@@ -4834,7 +4841,7 @@ function mtAttView(m){
       <span class="t2" style="font-size:12.5px">একই ${K.who}র একাধিক সন্তান থাকলে ${K.who} একবারই গোনা হয়।</span></div>
     ${cls.length > 1 ? `<div class="chips" role="tablist"><button class="${U.cls === 'all' ? 'on' : ''}" data-mt-fcls="all">সব</button>${cls.map(c => `<button class="${U.cls === c ? 'on' : ''}" data-mt-fcls="${c}">${CLASS_NAME[c]}</button>`).join('')}</div>` : ''}
     <div class="row2"><input id="mtQ" class="psin" value="${esc(U.q || '')}" placeholder="নাম বা রোল খুঁজুন"><button class="btn" data-mt-allp>এই তালিকার সবাই উপস্থিত</button></div>
-    ${list.length ? `<div class="list">${list.map(s => { const on = !!m.present[s.id], W = mtWho(m, s), g = m.kind === 'guardian';
+    ${list.length ? `<div class="list">${list.map(s => { const on = !!m.present[s.id], W = mtWho(m, s), g = m.kind !== 'mother';
       return `<div class="mtwrap${on ? ' on' : ''}"><button class="mtrow${on ? ' on' : ''}" data-mt-p="${s.id}" aria-pressed="${on}"><span class="pschk${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span>
         <span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(W.name || (W.k === 'other' ? '(নাম লেখা হয়নি)' : `(${g ? (W.k === 'mother' ? 'মায়ের' : 'বাবার') + ' নাম' : K.whoLong} নেই)`))}${g ? ` <small class="mtrel">${esc(W.rel)}</small>` : ''}</span><span class="t2">${esc(s.name)} · ${PS_CLS[s.cls]} শ্রেণি, রোল ${esc(bn(s.roll || '–'))}${s.phone ? ' · ' + esc(bn(s.phone)) : ''}</span></span></button>
         ${g && on ? `<div class="mtwho" role="group" aria-label="কে এসেছেন">${[['father','বাবা'],['mother','মা'],['other','অন্যান্য']].map(([k, l]) => `<button class="${W.k === k ? 'on' : ''}" data-mt-who="${s.id}|${k}">${l}</button>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`
@@ -4887,8 +4894,8 @@ function mtDoc(m, what){
       <div class="sigs"><div>প্রধান শিক্ষক / সদস্য সচিব</div><div>সভাপতি</div></div>`;
   } else {
     body = `${head(what === 'present' ? `${K.title}ে উপস্থিত ${K.who}দের তালিকা` : `${K.title}ের হাজিরা`)}
-      <table><thead><tr><th style="width:7%">ক্রমিক</th><th>${K.whoLong}</th>${m.kind === 'guardian' ? '<th style="width:9%">সম্পর্ক</th>' : ''}<th>শিক্ষার্থীর নাম</th><th style="width:9%">শ্রেণি</th><th style="width:7%">রোল</th><th style="width:15%">মোবাইল</th><th>স্বাক্ষর</th></tr></thead><tbody>
-      ${rows.map((s, i) => { const W = mtWho(m, s), known = what === 'present' || m.present[s.id]; return `<tr><td class="c">${bn(i + 1)}</td><td>${esc(m.kind === 'guardian' && !known ? mtWhoName(s, m.kind) : W.name)}</td>${m.kind === 'guardian' ? `<td class="c">${known ? esc(W.rel) : ''}</td>` : ''}<td>${esc(s.name)}</td><td class="c">${PS_CLS[s.cls]}</td><td class="c">${esc(bn(s.roll || ''))}</td><td class="c">${esc(bn(s.phone || ''))}</td><td class="sg">${what === 'present' ? '✓ উপস্থিত' : ''}</td></tr>`; }).join('')}
+      <table><thead><tr><th style="width:7%">ক্রমিক</th><th>${K.whoLong}</th>${m.kind !== 'mother' ? '<th style="width:9%">সম্পর্ক</th>' : ''}<th>শিক্ষার্থীর নাম</th><th style="width:9%">শ্রেণি</th><th style="width:7%">রোল</th><th style="width:15%">মোবাইল</th><th>স্বাক্ষর</th></tr></thead><tbody>
+      ${rows.map((s, i) => { const W = mtWho(m, s), known = what === 'present' || m.present[s.id]; return `<tr><td class="c">${bn(i + 1)}</td><td>${esc(m.kind !== 'mother' && !known ? mtWhoName(s, m.kind) : W.name)}</td>${m.kind !== 'mother' ? `<td class="c">${known ? esc(W.rel) : ''}</td>` : ''}<td>${esc(s.name)}</td><td class="c">${PS_CLS[s.cls]}</td><td class="c">${esc(bn(s.roll || ''))}</td><td class="c">${esc(bn(s.phone || ''))}</td><td class="sg">${what === 'present' ? '✓ উপস্থিত' : ''}</td></tr>`; }).join('')}
       </tbody></table>
       <div class="meta" style="margin-top:6px">${what === 'present' ? `মোট উপস্থিত: ${bn(mtPeople(m, true))} জন ${K.who} (শিক্ষার্থী ${bn(rows.length)} জন)` : `মোট শিক্ষার্থী: ${bn(rows.length)} জন`}</div>
       <div class="sigs"><div>শ্রেণি শিক্ষক</div><div>প্রধান শিক্ষকের স্বাক্ষর</div></div>`;
@@ -4939,6 +4946,7 @@ function bindMeetings(){
   let t;
   on('mtDate', 'change', el => { if (el.value) { m.date = el.value; save(); render(); } });
   on('mtTime', 'change', el => { m.time = el.value; save(); });
+  on('mtArea', 'change', el => { m.area = el.value.trim(); save(); render(); });
   ['mtVenue:venue', 'mtChair:chair', 'mtGuest:guest', 'mtDec:decisions'].forEach(x => { const [id, k] = x.split(':'); on(id, 'input', el => { m[k] = el.value; clearTimeout(t); t = setTimeout(save, 400); }); });
   on('mtInv', 'input', el => { m.invite = el.value; clearTimeout(t); t = setTimeout(save, 400); });
   on('mtQ', 'input', el => { U.q = el.value; clearTimeout(t); t = setTimeout(() => { render(); const q = document.getElementById('mtQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 350); });
@@ -5282,6 +5290,168 @@ function bindAnnual(){
     if (file.size > 25 * 1024 * 1024) return toast('PDF খুব বড় (২৫ MB-এর বেশি)');
     const r = new FileReader(); r.onload = async () => { const it = {id:uid(), year:apYear(), kind:'pdf', title:file.name.replace(/\.pdf$/i, ''), at:Date.now()};
       try { await fPut('ap_' + it.id, r.result); apRoot().items.push(it); save(); render(); toast('PDF যুক্ত হয়েছে'); } catch(e) { toast('PDF রাখা যায়নি — জায়গা কম'); } }; r.readAsDataURL(file); });
+}
+
+/* ---------- শিশু জরিপ, হোম ভিজিট, উঠান বৈঠক ----------
+   DB.survey = {year, area, ward, by, hh:[{id, no, head, father, mother, fOcc, mOcc, fEdu, mEdu, income, village, phone, kids:[{id, name, sex, dob, age, st, school, cls, dis, work}]}]}
+   DB.visits = [{id, date, sid, purpose:[], met, talk, decision, by}]
+   উঠান বৈঠক = DB.meetings kind 'yard' (মা/অভিভাবক সমাবেশের মতো, এলাকাভিত্তিক) */
+const OR_TABS = [['survey','শিশু জরিপ'],['visit','হোম ভিজিট'],['yard','উঠান বৈঠক']];
+const SV_ST = [['this','এই বিদ্যালয়ে পড়ে'],['other','অন্য বিদ্যালয়ে পড়ে'],['madrasa','মাদ্রাসা/মক্তবে পড়ে'],['pre','প্রাক-প্রাথমিকে পড়ে'],['never','কখনো ভর্তি হয়নি'],['drop','ঝরে পড়েছে'],['young','বিদ্যালয়ে যাওয়ার বয়স হয়নি']];
+const SV_STN = Object.fromEntries(SV_ST);
+const SV_EDU = ['নিরক্ষর','স্বাক্ষরজ্ঞান','প্রাথমিক','মাধ্যমিক','উচ্চ মাধ্যমিক','স্নাতক বা তদূর্ধ্ব'];
+const SV_DIS = ['নেই','শারীরিক','দৃষ্টি','শ্রবণ','বাক','বুদ্ধি','অটিজম','একাধিক'];
+const svRoot = () => { if (!DB.survey || !Array.isArray(DB.survey.hh)) DB.survey = {year:String(new Date().getFullYear()), area:'', ward:'', by:'', hh:[]}; return DB.survey; };
+const svAge = k => { if (k.dob) { const b = new Date(k.dob + 'T00:00:00'), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return Math.max(0, a); } const a = parseInt(toEn(String(k.age || ''))); return isNaN(a) ? null : a; };
+function svStats(){
+  const kids = svRoot().hh.flatMap(h => h.kids || []), g = (f) => kids.filter(f);
+  const band = (lo, hi) => g(k => { const a = svAge(k); return a != null && a >= lo && a <= hi; });
+  return {hh:svRoot().hh.length, kids, boys:g(k => k.sex === 'ছেলে').length, girls:g(k => k.sex === 'মেয়ে').length,
+    b0:band(0, 3), b4:band(4, 5), b6:band(6, 10), b11:band(11, 14),
+    out:g(k => k.st === 'never' || k.st === 'drop'), notHere:g(k => { const a = svAge(k); return a != null && a >= 4 && a <= 10 && k.st !== 'this' && k.st !== 'pre' && k.st !== 'young'; }), dis:g(k => k.dis && k.dis !== 'নেই'), work:g(k => k.work)};
+}
+function svView(){
+  const S = svRoot(), T = svStats(), q = (UI.svQ || '').trim().toLowerCase();
+  const list = S.hh.slice().sort((a, b) => (parseInt(toEn(a.no)) || 0) - (parseInt(toEn(b.no)) || 0)).filter(h => !q || [h.no, h.head, h.father, h.mother, h.village, ...(h.kids || []).map(k => k.name)].join(' ').toLowerCase().includes(q));
+  const pc = (l, v, c, bg) => `<div class="elbox" style="background:${bg}"><span>${l}</span><b style="color:${c}">${bn(v)}</b></div>`;
+  return `<div class="card" style="gap:10px">
+      <div class="row2"><div class="field"><label for="svYear">জরিপের সাল</label><input id="svYear" inputmode="numeric" maxlength="4" value="${esc(S.year)}" data-sv-meta="year"></div><div class="field"><label for="svWard">ওয়ার্ড নং</label><input id="svWard" maxlength="10" value="${esc(S.ward)}" data-sv-meta="ward"></div></div>
+      <div class="field"><label for="svArea">ক্যাচমেন্ট এলাকা (গ্রাম/মহল্লা)</label><input id="svArea" maxlength="120" value="${esc(S.area)}" data-sv-meta="area" placeholder="যেমন: রূপনগর, পূর্বপাড়া"></div>
+      <div class="field"><label for="svBy">জরিপকারী শিক্ষক</label><input id="svBy" maxlength="120" value="${esc(S.by)}" data-sv-meta="by"></div></div>
+    <div class="elgrid" style="grid-template-columns:repeat(3,1fr)">${pc('খানা', T.hh, '#1F4E8C', '#EEF3F8')}${pc('মোট শিশু', T.kids.length, '#1F4E8C', '#EEF3F8')}${pc('ছেলে / মেয়ে', 0, '#1F4E8C', '#EEF3F8').replace('>০<', `>${bn(T.boys)} / ${bn(T.girls)}<`)}
+      ${pc('০–৩ বছর', T.b0.length, '#3E5070', '#F5F8FB')}${pc('৪–৫ বছর', T.b4.length, '#3E5070', '#F5F8FB')}${pc('৬–১০ বছর', T.b6.length, '#3E5070', '#F5F8FB')}
+      ${pc('১১–১৪ বছর', T.b11.length, '#3E5070', '#F5F8FB')}${pc('বিদ্যালয়ের বাইরে', T.out.length, '#B42318', '#FDE8E6')}${pc('প্রতিবন্ধী', T.dis.length, '#7A4A00', '#FFF6E5')}</div>
+    <div class="row2"><button class="btn big solid" data-sv-new>+ নতুন খানা</button><button class="btn big" data-sv-print ${S.hh.length ? '' : 'disabled'}>${ic('doc', 18)} প্রিন্ট / PDF</button></div>
+    <button class="btn full" data-sv-blank>${ic('doc', 18)} ফাঁকা জরিপ ফরম প্রিন্ট (হাতে পূরণের জন্য)</button>
+    ${S.hh.length ? `<input id="svQ" class="psin" value="${esc(UI.svQ || '')}" placeholder="খানা নং, নাম বা গ্রাম দিয়ে খুঁজুন">
+    <div class="list">${list.map(h => `<button class="holrow" data-sv-open="${h.id}"><span class="grow"><span class="t1" style="font-weight:600;font-size:14px">খানা ${esc(bn(h.no || '–'))}: ${esc(h.head || h.father || '')}</span>
+      <span class="t2">${esc(h.village || '')}${h.village ? ' · ' : ''}${bn((h.kids || []).length)} শিশু${(h.kids || []).some(k => k.st === 'never' || k.st === 'drop') ? ' · <b style="color:#B42318">বিদ্যালয়ের বাইরে শিশু আছে</b>' : ''}</span></span><span style="color:var(--mute)">${ic('chev', 20)}</span></button>`).join('')}</div>` : '<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">ক্যাচমেন্ট এলাকার প্রতিটি খানায় গিয়ে ০–১৪ বছর বয়সী শিশুদের তথ্য এখানে লিখুন। খানাভিত্তিক তথ্য থেকে বয়সভিত্তিক হিসাব ও বিদ্যালয়ের বাইরে থাকা শিশুদের তালিকা নিজে থেকে তৈরি হবে।</p></div>'}
+    ${T.notHere.length ? `<div class="card" style="gap:6px"><b style="font-size:14.5px;color:#B42318">ভর্তিযোগ্য কিন্তু এই বিদ্যালয়ে নেই (৪–১০ বছর)</b>${T.notHere.map(k => { const h = S.hh.find(x => (x.kids || []).includes(k)); return `<div class="rpo"><span>${esc(k.name)} (${bn(svAge(k))} বছর) — ${esc(SV_STN[k.st] || '')}</span><b style="font-weight:600;font-size:12.5px">খানা ${esc(bn(h.no || ''))}${h.phone ? ' · ' + esc(bn(h.phone)) : ''}</b></div>`; }).join('')}</div>` : ''}`;
+}
+function svSheet(h){
+  const e = h || {no:bn(svRoot().hh.length + 1), kids:[{id:uid()}]};
+  UI.svEdit = JSON.parse(JSON.stringify(e)); svDraw();
+}
+function svDraw(){
+  const h = UI.svEdit, sel2 = (id, list, v) => `<select id="${id}">${['', ...list].map(x => `<option ${x === (v || '') ? 'selected' : ''} value="${esc(x)}">${x || '—'}</option>`).join('')}</select>`;
+  const f = (id, lbl, v, a = '') => `<div class="field"><label for="${id}">${lbl}</label><input id="${id}" value="${esc(v || '')}" ${a}></div>`;
+  openSheet(`<h2 style="font-size:18px">${h.id ? 'খানার তথ্য' : 'নতুন খানা'}</h2>
+    <div class="row2">${f('sv_no', 'খানা নং', h.no, 'maxlength="10" inputmode="numeric"')}${f('sv_vil', 'গ্রাম/মহল্লা', h.village, 'maxlength="60"')}</div>
+    ${f('sv_head', 'খানা প্রধানের নাম', h.head, 'maxlength="80"')}
+    <div class="row2">${f('sv_fa', 'পিতার নাম', h.father, 'maxlength="80"')}${f('sv_mo', 'মাতার নাম', h.mother, 'maxlength="80"')}</div>
+    <div class="row2">${f('sv_fo', 'পিতার পেশা', h.fOcc, 'maxlength="40"')}${f('sv_moc', 'মাতার পেশা', h.mOcc, 'maxlength="40"')}</div>
+    <div class="row2"><div class="field"><label for="sv_fe">পিতার শিক্ষা</label>${sel2('sv_fe', SV_EDU, h.fEdu)}</div><div class="field"><label for="sv_me">মাতার শিক্ষা</label>${sel2('sv_me', SV_EDU, h.mEdu)}</div></div>
+    <div class="row2">${f('sv_inc', 'মাসিক আয় (টাকা)', h.income, 'inputmode="numeric" maxlength="8"')}${f('sv_ph', 'মোবাইল', h.phone, 'inputmode="tel" maxlength="15"')}</div>
+    <h3 style="font-size:15px;margin:10px 0 4px">০–১৪ বছর বয়সী শিশু</h3>
+    ${h.kids.map((k, i) => `<div class="card svkid" style="gap:6px;padding:10px;margin-bottom:8px;background:#F7F9FB"><div class="top"><b style="font-size:13.5px">শিশু ${bn(i + 1)}</b><button class="exx" data-sv-kdel="${i}" aria-label="শিশু মুছুন">✕</button></div>
+      ${f('svk_n' + i, 'নাম', k.name, 'maxlength="60"')}
+      <div class="row2"><div class="field"><label for="svk_s${i}">লিঙ্গ</label>${sel2('svk_s' + i, ['ছেলে','মেয়ে','অন্যান্য'], k.sex)}</div>${f('svk_d' + i, 'জন্ম তারিখ', k.dob, 'type="date"')}</div>
+      ${!k.dob ? f('svk_a' + i, 'বয়স (জন্ম তারিখ জানা না থাকলে)', k.age, 'inputmode="numeric" maxlength="2"') : ''}
+      <div class="field"><label for="svk_t${i}">বর্তমান অবস্থা</label><select id="svk_t${i}">${['', ...SV_ST.map(x => x[0])].map(x => `<option value="${x}" ${x === (k.st || '') ? 'selected' : ''}>${x ? SV_STN[x] : '—'}</option>`).join('')}</select></div>
+      <div class="row2">${f('svk_sc' + i, 'বিদ্যালয়ের নাম', k.school, 'maxlength="80"')}${f('svk_c' + i, 'শ্রেণি', k.cls, 'maxlength="10"')}</div>
+      <div class="row2"><div class="field"><label for="svk_x${i}">প্রতিবন্ধিতা</label>${sel2('svk_x' + i, SV_DIS, k.dis)}</div><label class="svchk"><input type="checkbox" id="svk_w${i}" ${k.work ? 'checked' : ''}> শ্রমজীবী শিশু</label></div></div>`).join('')}
+    <button class="btn full" data-sv-kadd>+ আরেকটি শিশু</button>
+    <div class="row2" style="margin-top:10px"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-sv-save>সংরক্ষণ</button></div>
+    ${h.id ? `<button class="btn danger full" data-sv-del style="margin-top:8px">এই খানা মুছুন</button>` : ''}`);
+}
+function svRead(){
+  const h = UI.svEdit, v = id => { const e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : undefined; };
+  Object.assign(h, {no:v('sv_no'), village:v('sv_vil'), head:v('sv_head'), father:v('sv_fa'), mother:v('sv_mo'), fOcc:v('sv_fo'), mOcc:v('sv_moc'), fEdu:v('sv_fe'), mEdu:v('sv_me'), income:v('sv_inc'), phone:v('sv_ph')});
+  h.kids.forEach((k, i) => { Object.assign(k, {name:v('svk_n' + i), sex:v('svk_s' + i), dob:v('svk_d' + i), st:v('svk_t' + i), school:v('svk_sc' + i), cls:v('svk_c' + i), dis:v('svk_x' + i), work:v('svk_w' + i)}); const a = v('svk_a' + i); if (a !== undefined) k.age = a; });
+}
+function svDoc(blank){
+  const S = svRoot(), T = DB.teacher, rows = [];
+  const hh = blank ? Array.from({length:6}, () => ({kids:[{}, {}, {}]})) : S.hh.slice().sort((a, b) => (parseInt(toEn(a.no)) || 0) - (parseInt(toEn(b.no)) || 0));
+  let n = 0;
+  hh.forEach(h => { const ks = (h.kids && h.kids.length) ? h.kids : [{}];
+    ks.forEach((k, i) => { n++; const a = svAge(k);
+      rows.push(`<tr>${i === 0 ? `<td rowspan="${ks.length}" class="c">${esc(bn(h.no || ''))}</td><td rowspan="${ks.length}">${esc(h.head || '')}${h.village ? `<br><small>${esc(h.village)}</small>` : ''}</td><td rowspan="${ks.length}">${esc(h.father || '')}${h.mother ? `<br>${esc(h.mother)}` : ''}</td><td rowspan="${ks.length}">${esc([h.fOcc, h.mOcc].filter(Boolean).join(' / '))}</td><td rowspan="${ks.length}">${esc([h.fEdu, h.mEdu].filter(Boolean).join(' / '))}</td><td rowspan="${ks.length}" class="c">${esc(bn(h.income || ''))}</td>` : ''}
+        <td class="c">${blank ? '' : bn(n)}</td><td>${esc(k.name || '')}</td><td class="c">${esc(k.sex || '')}</td><td class="c">${k.dob ? dFmt(k.dob) : ''}</td><td class="c">${a != null && !blank ? bn(a) : ''}</td><td>${esc(SV_STN[k.st] || '')}${k.school ? `<br><small>${esc(k.school)}${k.cls ? ', ' + esc(k.cls) : ''}</small>` : ''}</td><td class="c">${k.dis && k.dis !== 'নেই' ? esc(k.dis) : ''}</td><td class="c">${k.work ? 'হ্যাঁ' : ''}</td>${i === 0 ? `<td rowspan="${ks.length}" class="c">${esc(bn(h.phone || ''))}</td>` : ''}</tr>`); }); });
+  const st = blank ? null : svStats();
+  const css = `@page{size:A4 landscape;margin:9mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}.h{text-align:center;margin-bottom:6px}.s{font-size:18px;font-weight:700}.t{display:inline-block;margin-top:3px;font-size:15px;font-weight:700;border:2px solid #000;border-radius:6px;padding:0 12px}
+  .m{display:flex;justify-content:space-between;font-size:12.5px;margin:4px 0}table{width:100%;border-collapse:collapse;border:2px solid #000}th,td{border:1.2px solid #000;padding:3px 4px;font-size:11px;vertical-align:middle}th{background:#E6E6E6;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.c{text-align:center}td small{font-size:10px}thead{display:table-header-group}tr{break-inside:avoid}${blank ? 'tbody td{height:24px}' : ''}
+  .sum{margin-top:8px}.sum td,.sum th{text-align:center;font-size:12px}.sig{display:flex;justify-content:space-between;margin-top:34px;font-size:12.5px}.sig div{border-top:1.4px solid #000;min-width:170px;text-align:center;padding-top:2px}`;
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>শিশু জরিপ</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>
+    <div class="h"><div class="s">${esc(T.school || '')}</div><div class="t">শিশু জরিপ ফরম — ${esc(bn(S.year || ''))}</div></div>
+    <div class="m"><span>ক্যাচমেন্ট এলাকা: ${esc(blank ? '...........................................' : S.area || '')}</span><span>ওয়ার্ড নং: ${esc(blank ? '.........' : bn(S.ward || ''))}</span><span>ইউনিয়ন/পৌরসভা: .......................</span><span>উপজেলা: ${esc(T.upazila || '')}</span><span>জরিপকারী: ${esc(blank ? '...............................' : S.by || '')}</span></div>
+    <table><thead><tr><th rowspan="2">খানা নং</th><th rowspan="2">খানা প্রধানের নাম ও ঠিকানা</th><th rowspan="2">পিতা / মাতার নাম</th><th rowspan="2">পেশা (পিতা/মাতা)</th><th rowspan="2">শিক্ষাগত যোগ্যতা (পিতা/মাতা)</th><th rowspan="2">মাসিক আয়</th><th colspan="8">০–১৪ বছর বয়সী শিশুর তথ্য</th><th rowspan="2">মোবাইল</th></tr>
+      <tr><th>ক্রমিক</th><th>শিশুর নাম</th><th>লিঙ্গ</th><th>জন্ম তারিখ</th><th>বয়স</th><th>বর্তমান অবস্থা (বিদ্যালয়/শ্রেণি)</th><th>প্রতিবন্ধিতা</th><th>শ্রমজীবী</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    ${st ? `<table class="sum"><tr><th>মোট খানা</th><th>মোট শিশু</th><th>ছেলে</th><th>মেয়ে</th><th>০–৩ বছর</th><th>৪–৫ বছর</th><th>৬–১০ বছর</th><th>১১–১৪ বছর</th><th>কখনো ভর্তি হয়নি</th><th>ঝরে পড়া</th><th>প্রতিবন্ধী</th><th>শ্রমজীবী</th></tr>
+      <tr>${[st.hh, st.kids.length, st.boys, st.girls, st.b0.length, st.b4.length, st.b6.length, st.b11.length, st.kids.filter(k => k.st === 'never').length, st.kids.filter(k => k.st === 'drop').length, st.dis.length, st.work.length].map(x => `<td>${bn(x)}</td>`).join('')}</tr></table>` : ''}
+    <div class="sig"><div>জরিপকারীর স্বাক্ষর</div><div>প্রধান শিক্ষকের স্বাক্ষর</div></div></body></html>`;
+}
+/* ---- হোম ভিজিট ---- */
+const HV_PURPOSE = ['নিয়মিত অনুপস্থিতি','পড়াশোনায় পিছিয়ে পড়া','ঝরে পড়ার ঝুঁকি','বাড়ির কাজ জমা না দেওয়া','স্বাস্থ্য বা অসুস্থতা','আচরণগত সমস্যা','উপবৃত্তি সংক্রান্ত','সাধারণ খোঁজখবর'];
+const hvList = () => (DB.visits = Array.isArray(DB.visits) ? DB.visits : []);
+function hvStuAtt(s){ const ym = todayISO().slice(0, 7); let p = 0, a = 0; Object.keys(DB.attendance.students).forEach(d => { if (d.slice(0, 7) !== ym) return; const v = DB.attendance.students[d][s.id]; if (v === 'p') p++; else if (v === 'a') a++; }); return {p, a, pct:p + a ? Math.round(p * 100 / (p + a)) : null}; }
+function hvView(){
+  const all = activeStudents(), need = all.map(s => ({s, A:hvStuAtt(s)})).filter(x => x.A.pct != null && x.A.pct < 70 && x.A.p + x.A.a >= 3).sort((a, b) => a.A.pct - b.A.pct);
+  const list = hvList().slice().sort((a, b) => b.date.localeCompare(a.date));
+  return `<button class="btn big solid full" data-hv-new>+ নতুন হোম ভিজিট</button>
+    ${need.length ? `<div class="card" style="gap:6px"><b style="font-size:14.5px;color:#B42318">হোম ভিজিট দরকার (এ মাসে উপস্থিতি ৭০%-এর কম)</b>${need.slice(0, 12).map(({s, A}) => `<button class="mem tap" data-hv-new="${s.id}"><span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(s.name)}</span><span class="t2">${PS_CLS[s.cls]} শ্রেণি · রোল ${esc(bn(s.roll || '–'))} · অনুপস্থিত ${bn(A.a)} দিন${s.phone ? ' · ' + esc(bn(s.phone)) : ''}</span></span><b style="color:#B42318">${bn(A.pct)}%</b></button>`).join('')}</div>` : ''}
+    ${list.length ? `<div class="list">${list.map(v => { const s = DB.students.find(x => x.id === v.sid) || {name:'(মুছে ফেলা শিক্ষার্থী)'}; return `<button class="holrow" data-hv-open="${v.id}"><span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(s.name)} — ${dFmt(v.date)}</span><span class="t2">${s.cls ? PS_CLS[s.cls] + ' শ্রেণি · ' : ''}${esc((v.purpose || []).join(', ') || '')}</span></span><span style="color:var(--mute)">${ic('chev', 20)}</span></button>`; }).join('')}</div>
+      <button class="btn big full" data-hv-reg>${ic('doc', 18)} হোম ভিজিট রেজিস্টার প্রিন্ট</button>` : '<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">শিক্ষার্থী বাছাই করলে তার শ্রেণি, রোল, পিতা-মাতার নাম, ঠিকানা, মোবাইল ও এ মাসের উপস্থিতি নিজে থেকে আসবে।</p></div>'}`;
+}
+function hvSheet(v, sid){
+  const e = v ? JSON.parse(JSON.stringify(v)) : {date:todayISO(), sid:sid || '', purpose:[], met:'', talk:'', decision:'', by:myInfo().name};
+  UI.hvEdit = e; hvDraw();
+}
+function hvDraw(){
+  const v = UI.hvEdit, s = DB.students.find(x => x.id === v.sid), A = s && hvStuAtt(s);
+  const opts = bySortStu().map(x => `<option value="${x.id}" ${x.id === v.sid ? 'selected' : ''}>${esc(x.name)} — ${PS_CLS[x.cls]} শ্রেণি, রোল ${esc(bn(x.roll || ''))}</option>`).join('');
+  openSheet(`<h2 style="font-size:18px">হোম ভিজিট</h2>
+    <div class="field"><label for="hv_s">শিক্ষার্থী</label><select id="hv_s"><option value="">— বাছুন —</option>${opts}</select></div>
+    ${s ? `<div class="card" style="gap:4px;background:#F5F8FB;padding:10px">${[['শ্রেণি ও রোল', `${CLASS_NAME[s.cls]}, রোল ${bn(s.roll || '–')}`],['পিতা', s.father],['মাতা', s.mother],['মোবাইল', s.phone && bn(s.phone)],['ঠিকানা', stAddr(s)],['এ মাসের উপস্থিতি', A.pct == null ? 'হাজিরা নেই' : `${bn(A.p)} দিন উপস্থিত, ${bn(A.a)} দিন অনুপস্থিত (${bn(A.pct)}%)`]].filter(x => x[1]).map(([k, x]) => `<div class="rpo" style="padding:3px 0"><span>${k}</span><b style="font-weight:600;font-size:13.5px;text-align:right">${esc(x)}</b></div>`).join('')}</div>` : ''}
+    <div class="row2"><div class="field"><label for="hv_d">তারিখ</label><input type="date" id="hv_d" value="${v.date}"></div><div class="field"><label for="hv_m">যাঁর সাথে কথা হয়েছে</label><input id="hv_m" maxlength="60" value="${esc(v.met || '')}" placeholder="যেমন: মা"></div></div>
+    <b style="font-size:13.5px">উদ্দেশ্য</b><div class="rtpick t" style="margin:6px 0 8px">${HV_PURPOSE.map(p => `<button class="${v.purpose.includes(p) ? 'on' : ''}" data-hv-p="${esc(p)}">${v.purpose.includes(p) ? '✓ ' : ''}${p}</button>`).join('')}</div>
+    <div class="field"><label for="hv_t">আলোচনার বিষয়</label><textarea id="hv_t" rows="3" maxlength="1500">${esc(v.talk || '')}</textarea></div>
+    <div class="field"><label for="hv_c">সিদ্ধান্ত / পরামর্শ</label><textarea id="hv_c" rows="3" maxlength="1500">${esc(v.decision || '')}</textarea></div>
+    ${field('hv_b', 'পরিদর্শনকারী শিক্ষক', inp('hv_b', v.by || '', 'maxlength="80"'))}
+    <div class="row2" style="margin-top:8px"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-hv-save>সংরক্ষণ</button></div>
+    ${v.id ? `<div class="row2" style="margin-top:8px"><button class="btn" data-hv-print>${ic('doc', 18)} প্রিন্ট</button><button class="btn danger" data-hv-del>মুছুন</button></div>` : ''}`);
+  const sel = document.getElementById('hv_s'); if (sel) sel.addEventListener('change', () => { hvRead(); UI.hvEdit.sid = sel.value; hvDraw(); });
+}
+const bySortStu = () => activeStudents().slice().sort((a, b) => CLASSES.findIndex(c => c[0] === a.cls) - CLASSES.findIndex(c => c[0] === b.cls) || (parseInt(toEn(a.roll)) || 999) - (parseInt(toEn(b.roll)) || 999));
+function hvRead(){ const v = UI.hvEdit, g = id => (document.getElementById(id) || {}).value; Object.assign(v, {date:g('hv_d') || v.date, met:(g('hv_m') || '').trim(), talk:g('hv_t') || '', decision:g('hv_c') || '', by:(g('hv_b') || '').trim()}); }
+function hvDoc(list){
+  const T = DB.teacher, one = list.length === 1 && list[0];
+  const css = `@page{size:A4 ${one ? 'portrait' : 'landscape'};margin:12mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0}.h{text-align:center;margin-bottom:10px}.s{font-size:20px;font-weight:700}.t{display:inline-block;margin-top:5px;font-size:16px;font-weight:700;border:2px solid #000;border-radius:6px;padding:1px 14px}
+  table{width:100%;border-collapse:collapse;border:2px solid #000}th,td{border:1.3px solid #000;padding:5px;font-size:12.5px;vertical-align:top}th{background:#E6E6E6;-webkit-print-color-adjust:exact;print-color-adjust:exact}td.k{width:32%;font-weight:700}.sig{display:flex;justify-content:space-between;margin-top:44px;font-size:13px}.sig div{border-top:1.5px solid #000;min-width:170px;text-align:center;padding-top:3px}`;
+  const S = v => DB.students.find(x => x.id === v.sid) || {};
+  const body = one ? (() => { const s = S(one); return `<table>${[['শিক্ষার্থীর নাম', s.name],['শ্রেণি ও রোল', s.cls ? `${CLASS_NAME[s.cls]}, রোল ${bn(s.roll || '')}` : ''],['পিতা / মাতা', [s.father, s.mother].filter(Boolean).join(' / ')],['ঠিকানা', s.id ? stAddr(s) : ''],['মোবাইল', s.phone && bn(s.phone)],['পরিদর্শনের তারিখ', dFmt(one.date)],['যাঁর সাথে কথা হয়েছে', one.met],['উদ্দেশ্য', (one.purpose || []).join(', ')],['আলোচনার বিষয়', one.talk],['সিদ্ধান্ত / পরামর্শ', one.decision],['পরিদর্শনকারী শিক্ষক', one.by]].map(([k, x]) => `<tr><td class="k">${k}</td><td>${esc(x || '').replace(/\n/g, '<br>')}</td></tr>`).join('')}</table><div class="sig"><div>অভিভাবকের স্বাক্ষর</div><div>শিক্ষকের স্বাক্ষর</div><div>প্রধান শিক্ষকের স্বাক্ষর</div></div>`; })()
+    : `<table><tr><th>ক্রম</th><th>তারিখ</th><th>শিক্ষার্থী (শ্রেণি, রোল)</th><th>অভিভাবক ও মোবাইল</th><th>উদ্দেশ্য</th><th>আলোচনা ও সিদ্ধান্ত</th><th>শিক্ষক</th></tr>${list.map((v, i) => { const s = S(v); return `<tr><td>${bn(i + 1)}</td><td>${dFmt(v.date)}</td><td>${esc(s.name || '')}${s.cls ? `<br>${PS_CLS[s.cls]} শ্রেণি, রোল ${esc(bn(s.roll || ''))}` : ''}</td><td>${esc(v.met || s.father || s.mother || '')}${s.phone ? '<br>' + esc(bn(s.phone)) : ''}</td><td>${esc((v.purpose || []).join(', '))}</td><td>${esc(v.talk || '')}${v.decision ? `<br><b>সিদ্ধান্ত:</b> ${esc(v.decision)}` : ''}</td><td>${esc(v.by || '')}</td></tr>`; }).join('')}</table><div class="sig"><div>প্রধান শিক্ষকের স্বাক্ষর</div></div>`;
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>হোম ভিজিট</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body><div class="h"><div class="s">${esc(T.school || '')}</div><div class="t">${one ? 'হোম ভিজিট প্রতিবেদন' : 'হোম ভিজিট রেজিস্টার'}</div></div>${body}</body></html>`;
+}
+function outreachView(){
+  const tab = OR_TABS.some(t => t[0] === UI.orTab) ? UI.orTab : 'survey';
+  const tabs = `<div class="tabs2" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="tablist">${OR_TABS.map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-or-tab="${k}">${l}</button>`).join('')}</div>`;
+  if (tab === 'yard') return meetingsView('yard', tabs);
+  return innerHeader('শিশু জরিপ ও অভিভাবক সংযোগ', 'family', '#9A3412') + `<div class="sec" style="padding-top:16px">${tabs}${tab === 'visit' ? hvView() : svView()}</div>`;
+}
+function orClick(ds){
+  if (ds.orTab) { UI.orTab = ds.orTab; window.scrollTo(0, 0); return render(); }
+  if ('svNew' in ds) return svSheet(null);
+  if (ds.svOpen) { const h = svRoot().hh.find(x => x.id === ds.svOpen); if (h) svSheet(h); return; }
+  if ('svKadd' in ds) { svRead(); UI.svEdit.kids.push({id:uid()}); return svDraw(); }
+  if (ds.svKdel !== undefined) { svRead(); UI.svEdit.kids.splice(+ds.svKdel, 1); if (!UI.svEdit.kids.length) UI.svEdit.kids.push({id:uid()}); return svDraw(); }
+  if ('svSave' in ds) { svRead(); const h = UI.svEdit; h.kids = h.kids.filter(k => (k.name || '').trim()); if (!(h.head || h.father || h.mother)) return toast('খানা প্রধান বা পিতা/মাতার নাম দিন');
+    const S = svRoot(); if (h.id) { const i = S.hh.findIndex(x => x.id === h.id); S.hh[i] = h; } else { h.id = uid(); S.hh.push(h); } save(); closeSheet(); toast('খানার তথ্য সংরক্ষিত হয়েছে'); return render(); }
+  if ('svDel' in ds) { const id = UI.svEdit.id; return confirmSheet('এই খানা মুছবেন?', 'খানা ও এর শিশুদের তথ্য মুছে যাবে।', 'মুছুন', () => { svRoot().hh = svRoot().hh.filter(x => x.id !== id); save(); }); }
+  if ('svPrint' in ds) { toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); return printDoc('শিশু জরিপ', svDoc(false)); }
+  if ('svBlank' in ds) return printDoc('শিশু জরিপ ফরম', svDoc(true));
+  if (ds.hvNew !== undefined) return hvSheet(null, ds.hvNew);
+  if (ds.hvOpen) { const v = hvList().find(x => x.id === ds.hvOpen); if (v) hvSheet(v); return; }
+  if (ds.hvP) { hvRead(); const p = UI.hvEdit.purpose, i = p.indexOf(ds.hvP); if (i >= 0) p.splice(i, 1); else p.push(ds.hvP); return hvDraw(); }
+  if ('hvSave' in ds) { hvRead(); const v = UI.hvEdit; if (!v.sid) return toast('শিক্ষার্থী বাছুন'); const L = hvList();
+    if (v.id) L[L.findIndex(x => x.id === v.id)] = v; else { v.id = uid(); L.push(v); } save(); closeSheet(); toast('হোম ভিজিট সংরক্ষিত হয়েছে'); return render(); }
+  if ('hvDel' in ds) { const id = UI.hvEdit.id; return confirmSheet('এই হোম ভিজিট মুছবেন?', '', 'মুছুন', () => { DB.visits = hvList().filter(x => x.id !== id); save(); }); }
+  if ('hvPrint' in ds) { hvRead(); return printDoc('হোম ভিজিট', hvDoc([UI.hvEdit])); }
+  if ('hvReg' in ds) return printDoc('হোম ভিজিট রেজিস্টার', hvDoc(hvList().slice().sort((a, b) => a.date.localeCompare(b.date))));
+}
+function bindOutreach(){
+  if (UI.orTab === 'yard') return bindMeetings();
+  document.querySelectorAll('[data-sv-meta]').forEach(el => el.addEventListener('input', () => { svRoot()[el.dataset.svMeta] = el.value.trim(); save(); }));
+  const q = document.getElementById('svQ'); let t; if (q) q.addEventListener('input', () => { UI.svQ = q.value; clearTimeout(t); t = setTimeout(() => { render(); const e = document.getElementById('svQ'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }, 400); });
 }
 
 /* ---------- placeholders ---------- */
@@ -5771,12 +5941,12 @@ const ROUTE_ALIAS = {'student-profile':'students'};
 function render(){
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
-  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='annual-plan' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
+  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='annual-plan' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
   if (r !== UI.lastRoute) { if (r === 'teacher-att' || r === 'student-att') UI.attView = 'day'; UI.lastRoute = r; }
   const inner = !TOP.includes(r);
   $app.classList.toggle('inner', inner);
   $nav.style.display = inner ? 'none' : 'grid';
-  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
+  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, outreach:outreachView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
   $app.innerHTML = (views[r] || (() => placeholder(r)))();
   $nav.innerHTML = NAV.map(n => `<button class="${n[0]===r?'on':''}" data-go="${n[0]}" aria-label="${n[1]}" ${n[0]===r?'aria-current="page"':''}><span class="p">${ic(n[2])}</span>${n[1]}</button>`).join('');
   bindView(r);
@@ -5845,6 +6015,7 @@ function bindView(r){
   if (r === 'mother-meet' || r === 'guardian-meet') bindMeetings();
   if (r === 'reports') bindReports();
   if (r === 'annual-plan') bindAnnual();
+  if (r === 'outreach') bindOutreach();
   if (r === 'home') setTimeout(() => wxFetch(), 300);
   if (r === 'settings') pfCheck();
   if (r === 'routine') bindRoutine();
@@ -5921,6 +6092,7 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^mt[A-Z]/.test(k))) return mtClick(ds);
   if (Object.keys(ds).some(k => /^rp[A-Z]/.test(k))) return rpClick(ds);
   if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
+  if (Object.keys(ds).some(k => /^(or|sv|hv)[A-Z]/.test(k))) return orClick(ds);
   if (Object.keys(ds).some(k => /^me[A-Z]/.test(k))) return meClick(ds);
   if (Object.keys(ds).some(k => /^wx[A-Z]/.test(k))) return wxClick(ds);
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
