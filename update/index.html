@@ -415,7 +415,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.6';
+const WEB_VERSION = '9.7';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -988,6 +988,9 @@ const metaInfo = doc => { const f = (doc && doc.fields) || {}, s = k => f[k] && 
   const rev = s('rev'), phRev = s('phRev');
   return {rev: rev || (doc ? 'old:' + n('at') : ''), at:n('at'), edit:n('edit') || n('at'), dbP: rev ? `d_${rev}_` : 'db', dbN:n('dbParts'), phP: phRev ? `p_${phRev}_` : 'ph', phN:n('phParts'), phRev: phRev || (doc ? 'old:' + n('at') : ''), time: doc && doc.updateTime, school:s('school')}; };
 const partNames = (p, n) => Array.from({length:n}, (_, i) => p + i);
+/* kept only on this phone, never sent online: each teacher's own GPF, pension/gratuity and salary calculation */
+const LOCAL_ONLY = ['gpf', 'pension', 'salary'];
+const noLocal = o => { if (!o || typeof o !== 'object') return o; const c = {...o}; LOCAL_ONLY.forEach(k => delete c[k]); return c; };
 let syncSeq = 0;
 const syncSmall = () => Math.random().toString(36).slice(2, 8) + (++syncSeq).toString(36);
 function cloudSchedule(){
@@ -1018,32 +1021,32 @@ async function cloudSync(force, mode){
     for (let attempt = 0; attempt < 4; attempt++) {
       const metaDoc = await fsGetDoc('meta'), M = metaInfo(metaDoc), base = await baseGet();
       const snapDb = JSON.stringify(DB), snapPh = PHOTOS;
-      let merged = JSON.parse(snapDb), mergedPh = snapPh, remoteDb = null, remotePh = null;
+      let merged = noLocal(JSON.parse(snapDb)), mergedPh = snapPh, remoteDb = null, remotePh = null;
       const sameRev = base && M.rev && base.rev === M.rev, samePh = base && M.phRev && base.phRev === M.phRev;
       if (metaDoc && (!sameRev || !samePh) && mode !== 'local') {
         // the side whose last edit is later wins where both changed the same value
         const localWins = (CLOUD.editAt || 0) >= (M.edit || 0);
-        if (!sameRev) { remoteDb = JSON.parse(await getParts(M.dbP, M.dbN)); merged = merge3(base ? base.db : undefined, merged, remoteDb, localWins); }
+        if (!sameRev) { remoteDb = noLocal(JSON.parse(await getParts(M.dbP, M.dbN))); merged = merge3(base ? noLocal(base.db) : undefined, merged, remoteDb, localWins); }
         const bph = base ? base.ph || {} : {};
         if (!base || base.phRev !== M.phRev) { remotePh = M.phN ? JSON.parse(await getParts(M.phP, M.phN)) : {}; mergedPh = mergePhotos(bph, snapPh, remotePh); }
         // the user may have changed something while we were downloading: keep that too
-        if (JSON.stringify(DB) !== snapDb) merged = merge3(JSON.parse(snapDb), JSON.parse(JSON.stringify(DB)), merged, true);
+        if (JSON.stringify(DB) !== snapDb) merged = merge3(noLocal(JSON.parse(snapDb)), noLocal(JSON.parse(JSON.stringify(DB))), merged, true);
         if (PHOTOS !== snapPh) mergedPh = mergePhotos(phHashes(snapPh), PHOTOS, mergedPh);
-        const dbChanged = JSON.stringify(merged) !== JSON.stringify(DB), phChanged = mergedPh !== PHOTOS && !deepEq(phHashes(mergedPh), phHashes(PHOTOS));
+        const dbChanged = JSON.stringify(merged) !== JSON.stringify(noLocal(DB)), phChanged = mergedPh !== PHOTOS && !deepEq(phHashes(mergedPh), phHashes(PHOTOS));
         if (dbChanged || phChanged) {
           const d = DEFAULTS();
-          putLocal(migrateCo50(withTeachers({...d, ...merged, teacher:{...d.teacher, ...(merged.teacher || {})}, committees:{...d.committees, ...(merged.committees || {})}})), phChanged ? mergedPh : null);
+          putLocal(migrateCo50(withTeachers({...d, ...merged, ...Object.fromEntries(LOCAL_ONLY.map(k => [k, DB[k] || d[k]])), teacher:{...d.teacher, ...(merged.teacher || {})}, committees:{...d.committees, ...(merged.committees || {})}})), phChanged ? mergedPh : null);
           if (!base && remoteDb && (remoteDb.teachers || []).length) meDropSeeded(new Set(remoteDb.teachers.map(t => t.id)));
-          merged = JSON.parse(JSON.stringify(DB)); pulled = true; FRESH = false;
+          merged = noLocal(JSON.parse(JSON.stringify(DB))); pulled = true; FRESH = false;
         }
       }
       const curPh = phHashes(PHOTOS);
       const oldFmt = metaDoc && (/^old:/.test(M.rev) || /^old:/.test(M.phRev));
-      const needDb = !metaDoc || mode === 'local' || oldFmt || !deepEq(remoteDb || (sameRev && mode !== 'local' ? base.db : null), merged);
+      const needDb = !metaDoc || mode === 'local' || oldFmt || !deepEq(remoteDb || (sameRev && mode !== 'local' ? noLocal(base.db) : null), merged);
       const needPh = !metaDoc || mode === 'local' || oldFmt || !deepEq(remotePh ? phHashes(remotePh) : (base && base.phRev === M.phRev ? base.ph : null), curPh);
       if (!needDb && !needPh) {
         if (metaDoc) await baseSet({rev:M.rev, phRev:M.phRev, db:merged, ph:curPh});
-        if (JSON.stringify(DB) === JSON.stringify(merged)) { try { localStorage.removeItem('cloudDirty'); } catch(e) {} }
+        if (JSON.stringify(noLocal(DB)) === JSON.stringify(merged)) { try { localStorage.removeItem('cloudDirty'); } catch(e) {} }
         CLOUD.last = Date.now(); cloudSave(); break;
       }
       // write the merged copy under new names, then switch the pointer only if nobody wrote meanwhile
@@ -1060,7 +1063,7 @@ async function cloudSync(force, mode){
       }
       if (metaDoc) { if (rev) partNames(M.dbP, M.dbN).forEach(fsDel); if (phRev) partNames(M.phP, M.phN).forEach(fsDel); }
       await baseSet({rev:rev || M.rev, phRev:newPh, db:merged, ph:curPh});
-      if (JSON.stringify(DB) === dbText) { try { localStorage.removeItem('cloudDirty'); } catch(e) {} }
+      if (JSON.stringify(noLocal(DB)) === dbText) { try { localStorage.removeItem('cloudDirty'); } catch(e) {} }
       CLOUD.last = Date.now(); cloudSave(); break;
     }
   } catch(e) {
@@ -1086,7 +1089,7 @@ async function cloudRestore(ask){
   toast('অনলাইন থেকে তথ্য আনা হচ্ছে…');
   let b; try { b = await cloudFetch(); } catch(e) { return toast('অনলাইন থেকে আনা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন'); }
   if (!b) { toast('এই অ্যাকাউন্টে এখনো কোনো অনলাইন ব্যাকআপ নেই'); return cloudSync(true); }
-  const doIt = async () => { try { applyBackup(b); try { localStorage.removeItem('cloudDirty'); } catch(e) {} await baseSet({rev:b.M.rev, phRev:b.M.phRev, db:JSON.parse(JSON.stringify(DB)), ph:phHashes(PHOTOS)}); FRESH = false; toast('অনলাইন থেকে সব তথ্য ফিরে এসেছে'); closeSheet(); render(); cloudPoll(); } catch(e) { toast('অনলাইনের তথ্য পড়া যায়নি'); } };
+  const doIt = async () => { try { const mine = Object.fromEntries(LOCAL_ONLY.map(k => [k, DB[k]])); applyBackup(b); LOCAL_ONLY.forEach(k => { if (mine[k]) DB[k] = mine[k]; }); save(); try { localStorage.removeItem('cloudDirty'); } catch(e) {} await baseSet({rev:b.M.rev, phRev:b.M.phRev, db:noLocal(JSON.parse(JSON.stringify(DB))), ph:phHashes(PHOTOS)}); FRESH = false; toast('অনলাইন থেকে সব তথ্য ফিরে এসেছে'); closeSheet(); render(); cloudPoll(); } catch(e) { toast('অনলাইনের তথ্য পড়া যায়নি'); } };
   if (!ask) return doIt();
   confirmSheet('অনলাইন থেকে তথ্য আনবেন?', `${b.school ? esc(b.school) + ' — ' : ''}${bkWhen(b.at)}-এর অনলাইন কপি। এই ফোনের এখনকার তথ্য এর দ্বারা বদলে যাবে।`, 'ফেরত আনুন', doIt);
 }
@@ -2583,6 +2586,7 @@ function gpfInfoSheet(){
 function gpf(){
   const d = gpfData(), v = UI.gpfView === 'year' ? 'simple' : UI.gpfView;
   return innerHeader('জিপিএফ ক্যালকুলেটর','gpf','#0E7C74') + `<div class="sec" style="padding-top:16px">
+    <p class="hint" style="margin:0 2px;display:flex;gap:6px;align-items:center">🔒 এই হিসাব শুধু এই ফোনে থাকে — অনলাইনে যায় না, অন্য শিক্ষকের ফোনেও দেখা যায় না।</p>
     <div class="card" style="gap:4px;text-align:center;padding:18px 16px"><h2 style="font-size:20px">ভবিষ্যৎ জিপিএফ হিসাব</h2><span class="t2" style="font-size:14px">কয়েক বছর পরে আপনার জিপিএফের অর্থের পরিমাণ জেনে নিন।</span></div>
     <div class="tabs2" role="tablist"><button role="tab" class="${v==='simple'?'on':''}" data-gpf-view="simple">সহজ হিসাব</button><button role="tab" class="${v==='ret'?'on':''}" data-gpf-view="ret">বেতন অনুযায়ী (অবসর পর্যন্ত)</button></div>
     ${v === 'simple' ? gpfSimple() : `${gpfInputs(d, true)}<div id="gpfOut">${gpfRetHtml(d)}</div>
@@ -3073,6 +3077,7 @@ function salary(){
   const S = salaryDefaults(), s8 = ps8Steps(S.grade), step8 = Math.min(S.step8, s8.length), old = s8[step8 - 1];
   const F = fix9(S.grade, old, S.inc, S.method), P = phases(old, F.basic, F.s9, F.idx, F.fixBasic);
   return innerHeader('বেতন নির্ধারণ','salary','#1F4E8C') + `<div class="sec" style="padding-top:16px">
+    <p class="hint" style="margin:0 2px;display:flex;gap:6px;align-items:center">🔒 এই হিসাব শুধু এই ফোনে থাকে — অনলাইনে যায় না, অন্য শিক্ষকের ফোনেও দেখা যায় না।</p>
     <div class="card" style="gap:4px;text-align:center;padding:18px 16px"><h2 style="font-size:20px">৯ম পে স্কেল অনুযায়ী মূল বেতন</h2><span class="t2" style="font-size:14px">জাতীয় বেতন স্কেল ২০২৬ (১ জুলাই ২০২৬ থেকে কার্যকর)</span></div>
     <div class="card" style="gap:14px;padding:18px 16px">
       ${field('sl_grade','বেতন গ্রেড', sel('sl_grade', PS9_GRADES.map(g => [String(g), `${gradeOrd(g)} গ্রেড${g === 10 ? ' (প্রধান শিক্ষক)' : g === 13 ? ' (সহকারী শিক্ষক)' : (g === 11 || g === 12) ? ' (উচ্চতর গ্রেড)' : ''}`]), String(S.grade)))}
@@ -3160,6 +3165,7 @@ function retireTable(){
 function pension(){
   const auto = UI.penMode !== 'manual';
   return innerHeader('পেনশন ও আনুতোষিক','pension','#6D3FB8') + `<div class="sec" style="padding-top:16px">
+    <p class="hint" style="margin:0 2px;display:flex;gap:6px;align-items:center">🔒 এই হিসাব শুধু এই ফোনে থাকে — অনলাইনে যায় না, অন্য শিক্ষকের ফোনেও দেখা যায় না।</p>
     <div class="card" style="gap:4px;text-align:center;padding:18px 16px"><h2 style="font-size:20px">পেনশন ও আনুতোষিক হিসাব</h2><span class="t2" style="font-size:14px">বেতন স্কেল, গ্রেড ও চাকরির বয়স থেকে নিজে থেকে হিসাব।</span></div>
     ${retireTable()}
     <div class="tabs2" role="tablist"><button role="tab" class="${auto?'on':''}" data-pen-mode="auto">স্বয়ংক্রিয় হিসাব</button><button role="tab" class="${auto?'':'on'}" data-pen-mode="manual">নিজে লিখুন</button></div>
