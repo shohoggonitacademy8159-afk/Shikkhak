@@ -415,7 +415,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '9.7';
+const WEB_VERSION = '9.8';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -694,6 +694,15 @@ const SUBJECTS = {
   '1':[...CORE12,...CO], '2':[...CORE12,...CO],
   '3':[...CORE35,...CO], '4':[...CORE35,...CO], '5':[...CORE35,...CO]
 };
+/* উন্নীত বিদ্যালয়ের জন্য ৬ষ্ঠ–১০ম শ্রেণি (সেটিংস থেকে চালু করা যায়; DB.extraClasses) */
+const REL4 = CORE35.filter(x => ['islam','hindu','buddha','christ'].includes(x[0]));
+const EXTRA_CLASSES = [['6','৬ষ্ঠ শ্রেণি','৬ষ্ঠ'],['7','৭ম শ্রেণি','৭ম'],['8','৮ম শ্রেণি','৮ম'],['9','৯ম শ্রেণি','৯ম'],['10','১০ম শ্রেণি','১০ম']];
+const SUBJ_68 = [['bangla','বাংলা','মাধ্যমিক'],['english','ইংরেজি','মাধ্যমিক'],['math','গণিত','মাধ্যমিক'],['science','বিজ্ঞান','মাধ্যমিক'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],...REL4,
+  ['ict','তথ্য ও যোগাযোগ প্রযুক্তি','মাধ্যমিক'],['agri','কৃষিশিক্ষা / গার্হস্থ্য বিজ্ঞান','মাধ্যমিক'],['work','কর্ম ও জীবনমুখী শিক্ষা','মাধ্যমিক'],['pe','শারীরিক শিক্ষা ও স্বাস্থ্য','সহশিক্ষা'],['art','চারু ও কারুকলা','সহশিক্ষা']];
+const SUBJ_910 = [['bangla1','বাংলা ১ম পত্র','মাধ্যমিক'],['bangla2','বাংলা ২য় পত্র','মাধ্যমিক'],['english1','ইংরেজি ১ম পত্র','মাধ্যমিক'],['english2','ইংরেজি ২য় পত্র','মাধ্যমিক'],['math','গণিত','মাধ্যমিক'],
+  ['ict','তথ্য ও যোগাযোগ প্রযুক্তি','মাধ্যমিক'],...REL4,['science','বিজ্ঞান','মাধ্যমিক'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],['career','ক্যারিয়ার শিক্ষা','মাধ্যমিক'],['pe','শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা','সহশিক্ষা']];
+['6','7','8'].forEach(k => SUBJECTS[k] = SUBJ_68); ['9','10'].forEach(k => SUBJECTS[k] = SUBJ_910);
+const BASE_CLASSES = CLASSES.slice();
 const SUBJ_COLORS = ['#1E8A55','#2563C9','#7C4DCC','#0E8C82','#D23F74','#E0701A','#4F46E5','#C27C0E','#1F4E8C','#B4235A','#0F766E','#6D3FB8'];
 
 const COMMITTEE_META = {
@@ -1002,7 +1011,7 @@ function cloudSchedule(){
 const isDirty = () => { try { return !!localStorage.getItem('cloudDirty'); } catch(e) { return true; } };
 /* write DB without marking it as a local change */
 function putLocal(db, photos){
-  DB = db; try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e) {}
+  DB = db; try { applyClasses(); } catch(e) {} try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch(e) {}
   if (photos) { PHOTOS = photos; try { localStorage.setItem(PHOTO_KEY, JSON.stringify(PHOTOS)); } catch(e) {} }
   try { if (bkOk()) AppBridge.mirror(bkPayload()); } catch(e) {}
 }
@@ -1610,6 +1619,22 @@ function makeAlumni(s, reason, date, note, year){
 const passYearDefault = () => { const d = new Date(); return String(d.getMonth() < 3 ? d.getFullYear() - 1 : d.getFullYear()); };
 const yearOpts = (from) => { const y = new Date().getFullYear(), out = []; for (let i = y; i >= (from || y - 40); i--) out.push([String(i), bn(i) + ' সাল']); return out; };
 const NEXT_CLASS = {pre:'1','1':'2','2':'3','3':'4','4':'5'};
+const lastCls = () => CLASSES[CLASSES.length - 1][0];
+/* rebuild the class list in place (CLASSES / CLASS_NAME / PS_CLS / NEXT_CLASS are shared objects) */
+function applyClasses(){
+  const on = new Set((DB && DB.extraClasses) || []);
+  CLASSES.length = 0; BASE_CLASSES.forEach(c => CLASSES.push(c));
+  EXTRA_CLASSES.forEach(([k, l]) => { if (on.has(k)) CLASSES.push([k, l]); });
+  Object.keys(CLASS_NAME).forEach(k => delete CLASS_NAME[k]); CLASSES.forEach(([k, l]) => CLASS_NAME[k] = l);
+  EXTRA_CLASSES.forEach(([k, , sh]) => { if (typeof PS_CLS !== 'undefined') PS_CLS[k] = sh; });
+  Object.keys(NEXT_CLASS).forEach(k => delete NEXT_CLASS[k]); CLASSES.forEach(([k], i) => { if (CLASSES[i + 1]) NEXT_CLASS[k] = CLASSES[i + 1][0]; });
+  /* routine: a newly added class joins the last group of the last shift; a removed one leaves */
+  try { const R = DB.routine; if (R && R.v === 2) ['school', 'dir'].forEach(pk => { const P = R[pk]; if (!P || !P.layouts) return;
+    Object.values(P.layouts).forEach(L => { if (!L || !L.shifts || !L.shifts.length) return; const groups = L.shifts.flatMap(sh => sh.groups || []); if (!groups.length) return;
+      groups.forEach(g => { g.classes = (g.classes || []).filter(c => !EXTRA_CLASSES.some(x => x[0] === c) || on.has(c)); });
+      [...on].forEach(c => { if (!groups.some(g => g.classes.includes(c))) groups[groups.length - 1].classes.push(c); });
+      groups.forEach(g => g.classes.sort((a, b) => CLASSES.findIndex(x => x[0] === a) - CLASSES.findIndex(x => x[0] === b))); }); }); } catch(e) {}
+}
 const repPill = s => s.repeat ? `<span class="st" style="background:#FDE8E6;color:#B42318">রিপিটার</span>` : '';
 const GENDERS = ['ছেলে','মেয়ে','অন্যান্য'];
 function students(){
@@ -1732,7 +1757,7 @@ function promoteSheet(){
       <button type="button" class="btn ghost" data-pr-auto="clear" style="min-height:36px">সব নতুন রোল মুছুন</button>
       <span class="hint">ফলাফল অনুযায়ী: ${bn(resYear)} সালের চূড়ান্ত প্রান্তিকের (না থাকলে সর্বশেষ প্রান্তিকের) শতকরা নম্বরে মেধাক্রম; উত্তীর্ণরা আগে, রিপিটাররা পরে। যাদের নম্বর নেই তারা বর্তমান রোলের ক্রমে শেষে। বসানোর পর যেকোনো রোল হাতে বদলানো যায়।</span></div>
     ${groups.map(([k, l, list]) => `<div class="card" style="gap:6px;padding:12px">
-      <label style="display:flex;gap:10px;align-items:center;font-weight:700;font-size:15px"><input type="checkbox" data-pr-all="${k}" checked style="width:22px;height:22px"> ${l} → ${k === '5' ? 'পাস করে বিদায়' : CLASS_NAME[NEXT_CLASS[k]]} <span class="t2" style="font-weight:400">(${bn(list.length)} জন)</span></label>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:700;font-size:15px"><input type="checkbox" data-pr-all="${k}" checked style="width:22px;height:22px"> ${l} → ${k === lastCls() ? 'পাস করে বিদায়' : CLASS_NAME[NEXT_CLASS[k]]} <span class="t2" style="font-weight:400">(${bn(list.length)} জন)</span></label>
       <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding:0 6px"><span>বর্তমান রোল · নাম</span><span>নতুন রোল</span></div>
       <div class="list" style="max-height:34vh;overflow:auto">${list.map(s => `<div class="mem" style="padding:6px 8px;gap:8px"><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0;cursor:pointer"><input type="checkbox" name="pr_pick" data-cls="${k}" value="${s.id}" checked style="width:20px;height:20px;flex:none"><span class="rollb">${s.roll ? esc(bn(s.roll)) : '–'}</span><span class="grow" style="min-width:0"><span class="t1" style="font-weight:600;font-size:14px">${esc(s.name)}</span>${repPill(s)}<span class="t2" data-pr-res="${s.id}"></span></span></label>
         <input data-nr="${s.id}" data-cls="${k}" inputmode="numeric" maxlength="4" value="${esc(s.nextRoll ? bn(s.nextRoll) : '')}" aria-label="${esc(s.name)} — পরবর্তী শ্রেণির রোল" placeholder="–" style="width:62px;text-align:center;flex:none;padding:8px 4px"></div>`).join('')}</div></div>`).join('')}
@@ -1743,10 +1768,10 @@ function promoteSheet(){
   const f = document.getElementById('promoForm'), picks = () => [...f.querySelectorAll('[name="pr_pick"]')];
   const nrIn = id => f.querySelector(`[data-nr="${id}"]`), byId = id => DB.students.find(x => x.id === id);
   // destination class of each student under the current ticks (null = leaves school)
-  const dest = b => b.checked ? (b.dataset.cls === '5' ? null : NEXT_CLASS[b.dataset.cls]) : b.dataset.cls;
+  const dest = b => b.checked ? (b.dataset.cls === lastCls() ? null : NEXT_CLASS[b.dataset.cls]) : b.dataset.cls;
   const sync = () => {
     picks().forEach(b => { const inp = nrIn(b.value); inp.style.visibility = dest(b) ? 'visible' : 'hidden'; });
-    const up = picks().filter(b => b.checked), out = up.filter(b => b.dataset.cls === '5').length;
+    const up = picks().filter(b => b.checked), out = up.filter(b => b.dataset.cls === lastCls()).length;
     document.getElementById('prSum').textContent = `উঠবে ${bn(up.length - out)} জন · পাস করে পুরাতন তালিকায় ${bn(out)} জন · রিপিটার ${bn(picks().length - up.length)} জন`;
   };
   const keep = inp => { const st = byId(inp.dataset.nr); if (!st) return; const v = toEn(inp.value).replace(/\D/g, ''); if (v) st.nextRoll = v; else delete st.nextRoll; save(); };
@@ -1780,7 +1805,7 @@ function promoteSheet(){
       const st = byId(b.value); if (!st || st.alumni) return;
       const nr = toEn(nrIn(b.value).value).replace(/\D/g, '');
       if (!b.checked) { st.repeat = {year: cur, cls: k}; st.updated = Date.now(); (moved[k] = moved[k] || []).push({st, nr, promoted:false}); return; }
-      if (k === '5') { makeAlumni(st, 'pass5', `${yr}-12-31`, '', yr); delete st.nextRoll; return; }
+      if (k === lastCls()) { makeAlumni(st, 'pass5', `${yr}-12-31`, '', yr); delete st.nextRoll; return; }
       delete st.repeat; st.cls = NEXT_CLASS[k]; st.updated = Date.now(); (moved[st.cls] = moved[st.cls] || []).push({st, nr, promoted:true});
     }));
     // typed rolls are used as they are; anyone left blank gets the next free roll after them
@@ -3261,6 +3286,10 @@ function settings(){
   <div class="sec" style="padding-top:16px">
     ${cloudCard()}
     <button class="lrow" data-me-open><span class="ib" style="background:#1E7F4F">${ic('user',20)}</span><span class="grow"><span class="t1">এই ফোনের ব্যবহারকারী</span><span class="t2">${meT() ? esc(meT().name) + ' — বদলাতে চাপুন' : 'এখনো বাছাই করা হয়নি — চাপুন'}</span></span>${ic('chev',20)}</button>
+    <div class="card" style="gap:10px"><h2 style="font-size:16px">শ্রেণি যোগ করুন</h2>
+      <p class="t2" style="font-size:13px;line-height:1.6">উন্নীত বিদ্যালয় হলে ৬ষ্ঠ থেকে ১০ম শ্রেণি চালু করুন। চালু করা শ্রেণি শিক্ষার্থী তালিকা, হাজিরা, রুটিন, মূল্যায়ন, পরীক্ষা ও অন্যান্য সব জায়গায় আসবে।</p>
+      <div class="rtpick" style="grid-template-columns:repeat(5,1fr)">${EXTRA_CLASSES.map(([k, , sh]) => `<button class="${(DB.extraClasses || []).includes(k) ? 'on' : ''}" data-xcls="${k}" aria-pressed="${(DB.extraClasses || []).includes(k)}">${(DB.extraClasses || []).includes(k) ? '✓ ' : '+ '}${sh}</button>`).join('')}</div>
+      <p class="hint">প্রতিটি শ্রেণির বিষয় আগে থেকে দেওয়া আছে; বিভাগভিত্তিক বা অন্য বিষয় "পাঠ পরিকল্পনা" থেকে নিজে যোগ করা যায়।</p></div>
     ${pfCard()}
     <button class="lrow" data-go="holidays"><span class="ib sm" style="background:#1F4E8C">${S(P.leave)}</span><span class="grow"><span class="t1">ছুটির তালিকা ও শিক্ষাপঞ্জি</span><span class="t2">সাপ্তাহিক ও সরকারি ছুটি, খোলা দিন</span></span><span style="color:var(--mute)">${ic('chev',20)}</span></button>
     <div class="card">
@@ -3998,7 +4027,8 @@ function rtTimeIssues(L){
 }
 /* moving a class to another group keeps its subjects by period number */
 function rtMoveClass(L, G, cls, toGroup){
-  const from = rtFindGroup(L, cls); if (!from || from.group === toGroup) return;
+  const from = rtFindGroup(L, cls); if (!from) { toGroup.classes.push(cls); toGroup.classes.sort((a, b) => CLASSES.findIndex(x => x[0] === a) - CLASSES.findIndex(x => x[0] === b)); return; }
+  if (from.group === toGroup) return;
   const need = from.group.periods.reduce((m, p, i) => Object.values(G[cls] || {}).some(d => d[p.id]) ? i + 1 : m, 0);
   while (toGroup.periods.length < need) toGroup.periods.push({id:uid(), start:'', end:'', manual:false});
   const map = {}; from.group.periods.forEach((p, i) => { if (toGroup.periods[i]) map[p.id] = toGroup.periods[i].id; });
@@ -5481,7 +5511,7 @@ const smsOk = () => !!(BR && BR.sendSms && BR.smsStatus);
 const PS_LVL = {ex:['অতি উত্তম','অতি উত্তম','#17663F','#E3F4EA'], g:['উত্তম','উত্তম','#1F4E8C','#E6EFFA'], d:['চলমান','অগ্রগতি হচ্ছে','#7A4A00','#FFF1D6'], s:['সহায়তা','সহায়তা দরকার','#B42318','#FDE8E6']};
 const PS_LVL_ORDER = ['s','d','g','ex'];
 const PS_HW = {done:['জমা দিয়েছে','জমা দিয়েছে','#17663F','#E3F4EA'], part:['অসম্পূর্ণ','অসম্পূর্ণ','#7A4A00','#FFF1D6'], no:['জমা দেয়নি','জমা দেয়নি','#B42318','#FDE8E6']};
-const PS_CLS = {pre:'প্রাক', '1':'১ম', '2':'২য়', '3':'৩য়', '4':'৪র্থ', '5':'৫ম'};
+const PS_CLS = {pre:'প্রাক', '1':'১ম', '2':'২য়', '3':'৩য়', '4':'৪র্থ', '5':'৫ম', '6':'৬ষ্ঠ', '7':'৭ম', '8':'৮ম', '9':'৯ম', '10':'১০ম'};
 const PS_SUBJ_SHORT = {bangla:'বাংলা', english:'ইংরেজি', math:'গণিত', science:'বিজ্ঞান', bgs:'বাওবি', religion:'ধর্ম', pe:'শারীরিক শিক্ষা', arts:'শিল্পকলা', art:'চারুকলা', 'pre-lang':'ভাষা', 'pre-math':'গণিত', 'pre-env':'পরিবেশ', all:'সার্বিক'};
 const PS_ATT = {p:'উপস্থিত', a:'অনুপস্থিত', l:'ছুটি'};
 
@@ -6101,6 +6131,9 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^(or|sv|hv)[A-Z]/.test(k))) return orClick(ds);
   if (Object.keys(ds).some(k => /^me[A-Z]/.test(k))) return meClick(ds);
   if (Object.keys(ds).some(k => /^wx[A-Z]/.test(k))) return wxClick(ds);
+  if (ds.xcls) { const L = DB.extraClasses = DB.extraClasses || [], k = ds.xcls, i = L.indexOf(k);
+    if (i >= 0) { const n = DB.students.filter(st => st.cls === k && !st.alumni).length; if (n) return toast(`${CLASS_NAME[k]}-এ ${bn(n)} জন শিক্ষার্থী আছে — আগে তাদের সরান`, 4000); L.splice(i, 1); } else L.push(k);
+    L.sort((a, b) => +a - +b); applyClasses(); save(); render(); return toast(i >= 0 ? `${EXTRA_CLASSES.find(x => x[0] === k)[1]} বন্ধ করা হয়েছে` : `${CLASS_NAME[k]} চালু হয়েছে`); }
   if (ds.pf) { DB.printFont = ds.pf === 'default' ? '' : ds.pf; save(); render(); pfCheck(); return toast(`প্রিন্টের ফন্ট: ${pfCur()[1]}`); }
   if (ds.rtpart) { UI.rtPart = ds.rtpart; window.scrollTo(0, 0); return render(); }
   if (Object.keys(ds).some(k => /^ex[A-Z]/.test(k))) return exClick(ds);
@@ -6309,6 +6342,7 @@ if (FRESH && bkOk()) {
   let m = ''; try { m = AppBridge.readMirror() || ''; } catch(e) {}
   if (m) { try { applyBackup(JSON.parse(m)); FRESH = false; setTimeout(() => toast('আগের তথ্য ফিরিয়ে আনা হয়েছে'), 400); } catch(e) {} }
 }
+applyClasses();
 render();
 setTimeout(takeCameraResult, 800);
 setTimeout(() => { if (!FRESH) meCheck(); }, 2500);
