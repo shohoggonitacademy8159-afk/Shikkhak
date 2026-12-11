@@ -444,7 +444,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.1';
+const WEB_VERSION = '10.2';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1158,7 +1158,7 @@ async function regPing(force){
   try {
     const uid = CLOUD.uid, dev = devId();
     const [reg, cfg, ctl] = await Promise.all([fsGetObj('registry/' + uid), fsGetObj('config/app').catch(() => null), fsGetObj('control/' + uid).catch(() => null)]);
-    const C = cfg || {}, K = ctl || {}, T = DB.teacher || {}, me = myInfo();
+    const C = cfg || {}, K = ctl || {}, T = DB.teacher || {}, me = myInfo(); if (cfg) cfgStore(cfg);
     const isNew = !reg, devs = Object.assign({}, (reg && reg.devices) || {});
     const pending = isNew ? C.allowNew === false : !!(reg.pending && !K.approved);
     const now = Date.now(), d0 = devs[dev] || {first:now};
@@ -1179,6 +1179,26 @@ async function regPing(force){
   } catch(e) { /* rules not set yet, or offline: the app keeps working */ }
   REG_BUSY = false;
 }
+/* ---- সাহায্যের হোয়াটসঅ্যাপ নম্বর: অ্যাডমিন একবার দিলে সবার অ্যাপের নিচে দেখাবে ---- */
+const CFG_KEY = 'shikkhok_cfg_v1';
+const appCfg = () => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch(e) { return {}; } };
+function cfgStore(c){ if (!c) return; const o = appCfg(), n = {whatsapp:c.whatsapp || '', waName:c.waName || '', contact:c.contact || ''}; try { localStorage.setItem(CFG_KEY, JSON.stringify(n)); } catch(e) {} if (JSON.stringify(o) !== JSON.stringify(n)) { const r = location.hash.slice(1) || 'home'; if (r === 'home' || r === 'settings') softRender(); } }
+async function cfgFetch(force){
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  let last = 0; try { last = +localStorage.getItem('shikkhok_cfg_at') || 0; } catch(e) {}
+  if (!force && Date.now() - last < 6 * 3600 * 1000) return;
+  try { const h = cloudOn() ? {Authorization:'Bearer ' + await idToken()} : {}; const r = await fetch(fsRoot('config/app'), {headers:h}); if (!r.ok) return; const j = await r.json(); cfgStore(fsObj(j.fields)); localStorage.setItem('shikkhok_cfg_at', String(Date.now())); } catch(e) {}
+}
+const waDigits = n => { let d = toEn(String(n || '')).replace(/\D/g, ''); if (/^01\d{9}$/.test(d)) d = '88' + d; else if (/^1\d{9}$/.test(d)) d = '880' + d; return d.length >= 10 ? d : ''; };
+const waShow = n => { const d = toEn(String(n || '')).replace(/\D/g, ''); return bn(/^8801\d{9}$/.test(d) ? '0' + d.slice(3) : d); };
+function waCard(){
+  const c = appCfg(), d = waDigits(c.whatsapp);
+  if (!d) return UI.isAdmin ? `<section class="sec" style="padding-bottom:6px"><button class="lrow" data-go="admin"><span class="ib sm" style="background:#25D366">${WA_SVG}</span><span class="grow"><span class="t1">হোয়াটসঅ্যাপ নম্বর যোগ করুন</span><span class="t2">অ্যাডমিন প্যানেল থেকে নম্বর দিলে সবার অ্যাপের নিচে দেখাবে</span></span>${ic('chev',20)}</button></section>` : '';
+  const txt = encodeURIComponent(`আসসালামু আলাইকুম। আমি ${myInfo().name || ''}, ${(DB.teacher || {}).school || ''}। প্রাথমিক শিক্ষক অ্যাপ নিয়ে সাহায্য দরকার।`);
+  return `<section class="sec" style="padding-bottom:6px"><a class="lrow wa" href="https://wa.me/${d}?text=${txt}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="ib sm" style="background:#25D366">${WA_SVG}</span><span class="grow"><span class="t1">সাহায্য ও যোগাযোগ — হোয়াটসঅ্যাপ</span><span class="t2">${esc(c.waName ? c.waName + ' · ' : '')}${waShow(c.whatsapp)} — চাপলে হোয়াটসঅ্যাপে মেসেজ যাবে</span></span>${ic('chev',20)}</a></section>`;
+}
+const WA_SVG = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2.2A9.7 9.7 0 0 0 3.7 17l-1.4 5 5.2-1.4A9.7 9.7 0 1 0 12 2.2zm0 17.7c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3.1.8.8-3-.2-.3A8 8 0 1 1 12 19.9zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3 1 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2 .7 2.8.6.4-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.2-.1z"/></svg>';
+setTimeout(() => cfgFetch(), 3000);
 const blockState = () => { try { return JSON.parse(localStorage.getItem(BLOCK_KEY) || 'null'); } catch(e) { return null; } };
 function setBlock(b){ try { if (b) localStorage.setItem(BLOCK_KEY, JSON.stringify(b)); else localStorage.removeItem(BLOCK_KEY); } catch(e) {} blockPaint(); }
 function blockPaint(){
@@ -1188,7 +1208,7 @@ function blockPaint(){
   const T = {blocked:['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'কর্তৃপক্ষ এই অ্যাকাউন্টে অ্যাপ ব্যবহার বন্ধ রেখেছেন।'], pending:['অনুমোদনের অপেক্ষায়', 'নতুন অ্যাকাউন্ট চালু হতে কর্তৃপক্ষের অনুমোদন লাগবে। অনুমোদন পেলে নিজে থেকে চালু হবে।'], devices:['ডিভাইসের সীমা পূর্ণ', `এই অ্যাকাউন্টে সর্বোচ্চ ${bn(b.max || 1)}টি ফোনে অ্যাপ চালানো যায়।`]}[b.kind] || ['ব্যবহার বন্ধ', ''];
   el.innerHTML = `<div class="blkbox"><div style="font-size:44px">🔒</div><h2 style="font-size:20px;margin:6px 0">${T[0]}</h2><p class="t2" style="font-size:14px;line-height:1.7">${T[1]}${b.msg ? '<br>' + esc(b.msg) : ''}${b.cmsg ? '<br>' + esc(b.cmsg) : ''}</p>
     ${b.contact ? `<p style="font-size:14px;margin-top:6px">যোগাযোগ: <b>${esc(b.contact)}</b></p>` : ''}<p class="t2" style="font-size:12.5px;margin-top:6px">${esc(CLOUD.email || '')}</p>
-    <button class="btn big solid full" id="blkRetry" style="margin-top:12px">আবার যাচাই করুন</button><button class="btn big full" id="blkOut" style="margin-top:8px">লগআউট</button></div>`;
+    ${waDigits(appCfg().whatsapp) ? `<a class="btn big full" href="https://wa.me/${waDigits(appCfg().whatsapp)}" target="_blank" rel="noopener" style="margin-top:10px;border-color:#25D366;color:#128C4A">হোয়াটসঅ্যাপে যোগাযোগ</a>` : ''}<button class="btn big solid full" id="blkRetry" style="margin-top:12px">আবার যাচাই করুন</button><button class="btn big full" id="blkOut" style="margin-top:8px">লগআউট</button></div>`;
   el.querySelector('#blkRetry').onclick = () => { toast('যাচাই করা হচ্ছে…'); regPing(true); };
   el.querySelector('#blkOut').onclick = () => { CLOUD = {email:CLOUD.email}; cloudSave(); setBlock(null); render(); toast('লগআউট হয়েছে'); };
 }
@@ -1227,6 +1247,8 @@ function adminView(){
     <div class="card" style="gap:10px"><b style="font-size:15px">সাধারণ নিয়ন্ত্রণ</b>
       <button class="tgchk${C.allowNew === false ? '' : ' on'}" data-adm-new><span class="pschk${C.allowNew === false ? '' : ' on'}" aria-hidden="true">${C.allowNew === false ? '' : '✓'}</span><span class="grow"><b>নতুন অ্যাকাউন্ট নিজে থেকে চালু হবে</b><span class="t2" style="font-size:12px">টিক তুলে দিলে নতুন অ্যাকাউন্ট আপনার অনুমোদন ছাড়া চলবে না</span></span></button>
       <div class="row2"><div class="field"><label for="admMaxD">প্রতি অ্যাকাউন্টে সর্বোচ্চ ফোন (০ = সীমা নেই)</label><input id="admMaxD" inputmode="numeric" maxlength="2" value="${bn(C.maxDevices || 0)}"></div><div class="field"><label for="admContact">যোগাযোগের নম্বর/ইমেইল</label><input id="admContact" maxlength="60" value="${esc(C.contact || '')}"></div></div>
+      <div class="row2"><div class="field"><label for="admWa">সাহায্যের হোয়াটসঅ্যাপ নম্বর</label><input id="admWa" inputmode="tel" maxlength="16" placeholder="০১৭XXXXXXXX" value="${esc(bn(C.whatsapp || ''))}"></div><div class="field"><label for="admWaN">নামের লেবেল (ঐচ্ছিক)</label><input id="admWaN" maxlength="40" placeholder="যেমন: অ্যাপ সহায়তা" value="${esc(C.waName || '')}"></div></div>
+      <p class="hint" style="margin:-4px 0 0">এই নম্বর সবার অ্যাপের হোম ও সেটিংস পাতার নিচে "সাহায্য ও যোগাযোগ" হিসেবে দেখাবে — লগইন না করা ফোনেও।</p>
       <div class="field"><label for="admMsg">বন্ধ থাকলে যে বার্তা দেখাবে</label><input id="admMsg" maxlength="160" value="${esc(C.message || '')}"></div>
       <button class="btn solid" data-adm-cfg>সংরক্ষণ</button></div>
     <div class="chips" role="tablist">${[['all','সব'],['active','চালু'],['pending','অপেক্ষমাণ'],['blocked','বন্ধ']].map(([k, l]) => `<button class="${A.f === k ? 'on' : ''}" data-adm-f="${k}">${l}</button>`).join('')}</div>
@@ -1246,8 +1268,8 @@ function admClick(ds){
   if ('admReload' in ds) return admLoad();
   if (ds.admF) { A.f = ds.admF; return render(); }
   if ('admNew' in ds) { A.cfg.allowNew = A.cfg.allowNew === false; return render(); }
-  if ('admCfg' in ds) { const g = id => (document.getElementById(id) || {}).value || ''; const c = {allowNew:A.cfg.allowNew !== false, maxDevices:Math.max(0, parseInt(toEn(g('admMaxD'))) || 0), contact:g('admContact').trim(), message:g('admMsg').trim()};
-    return fsPatch('config/app', c).then(() => { A.cfg = c; toast('সাধারণ নিয়ন্ত্রণ সংরক্ষিত হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন')); }
+  if ('admCfg' in ds) { const g = id => (document.getElementById(id) || {}).value || ''; const c = {allowNew:A.cfg.allowNew !== false, maxDevices:Math.max(0, parseInt(toEn(g('admMaxD'))) || 0), contact:g('admContact').trim(), message:g('admMsg').trim(), whatsapp:toEn(g('admWa')).replace(/[^\d+]/g, ''), waName:g('admWaN').trim()};
+    return fsPatch('config/app', c).then(() => { A.cfg = c; cfgStore(c); toast('সাধারণ নিয়ন্ত্রণ সংরক্ষিত হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন')); }
   if (ds.admOk) return admSetCtl(ds.admOk, {approved:true, blocked:false});
   if (ds.admBlk) { const k = A.ctl[ds.admBlk] || {}, r = A.reg.find(x => x.id === ds.admBlk) || {};
     if (k.blocked) return admSetCtl(ds.admBlk, {blocked:false, approved:true});
@@ -1486,7 +1508,7 @@ function home(){
   <section class="sec" style="padding-bottom:20px" aria-label="আর্থিক ও অবসর সেবা">
     <div class="sech"><i style="background:#1F3A68"></i>আর্থিক ও অবসর সেবা</div>
     <div style="display:flex;flex-direction:column;gap:10px">${FEATURES_B.map(rowB).join('')}</div>
-  </section>`;
+  </section>${waCard()}<div style="height:14px"></div>`;
 }
 
 /* ---------- profile (teacher + school) ---------- */
@@ -3500,6 +3522,7 @@ function settings(){
       <p class="t2" style="font-size:14px;line-height:1.6">শিক্ষক, শিক্ষার্থী, হাজিরা, পাঠ পরিকল্পনা, কমিটি ও প্রোফাইলের সব তথ্য মুছে অ্যাপ শুরুর অবস্থায় ফিরবে।</p>
       <button class="btn danger big full" data-reset>${ic('trash',20)} সব তথ্য মুছুন</button>
     </div>
+    ${waCard().replace('class="sec" style="padding-bottom:6px"', 'style="display:block"')}
     <p class="hint" style="text-align:center">প্রাথমিক শিক্ষক অ্যাপ · সংস্করণ ${bn(appInfo().content || WEB_VERSION)}</p>
   </div>`;
 }
