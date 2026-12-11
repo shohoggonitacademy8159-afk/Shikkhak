@@ -362,33 +362,35 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 button.psrow.pslog{flex-direction:row;align-items:center;width:100%;background:#fff;border:0;border-top:1px solid #EDF2EF;font:inherit;color:inherit;cursor:pointer}
 button.psrow.pslog:first-child{border-top:0}
-/* ===== v10.1 থিম: কালপুরুষ ফন্ট, বর্ডারসহ চকচকে ট্যাব ===== */
+/* ===== v10.3 থিম: কালপুরুষ ফন্ট; ট্যাবের ব্যাকগ্রাউন্ড সাদা, বর্ডার গাঢ় নীল ===== */
 @font-face{font-family:'Kalpurush';src:url('fonts/Kalpurush.woff2') format('woff2');font-display:swap;size-adjust:108%}
-:root{--ink:#0A1C38;--mute:#2F4260;--line:#C9DDD0}
+:root{--ink:#0A1C38;--mute:#2F4260;--line:#C9DDD0;--bd:#0B2A6F}
 body,body *:not(.pfs):not(svg):not(svg *){font-family:'Kalpurush','Hind Siliguri','SolaimanLipi','Noto Sans Bengali',sans-serif!important}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .t1,.sech,h1,h2,h3,b,strong{letter-spacing:.1px;text-shadow:0 .5px 0 rgba(10,28,56,.18)}
 .t2{color:#3A4E6C}
-.card{border:1.5px solid #D3E4D9;background:linear-gradient(180deg,#fff 0%,#FBFDFC 100%);box-shadow:0 8px 22px rgba(18,40,74,.10),inset 0 1px 0 #fff}
-.tile,.lrow{position:relative;overflow:hidden;border:1.8px solid #B9D6C4;background:linear-gradient(180deg,#FFFFFF 0%,#F4FAF6 55%,#E9F4ED 100%);box-shadow:0 5px 14px rgba(18,60,40,.12),0 1px 2px rgba(18,60,40,.10),inset 0 1px 0 #fff,inset 0 -2px 0 rgba(30,127,79,.07)}
-.tile::before,.lrow::before{content:'';position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));pointer-events:none}
+.card{border:1.5px solid #D3E4D9;background:#fff;box-shadow:0 6px 18px rgba(18,40,74,.10)}
+.tile,.lrow{position:relative;overflow:hidden;border:2px solid var(--bd);background:#fff;box-shadow:0 5px 14px rgba(11,42,111,.14),0 1px 2px rgba(11,42,111,.12)}
 .tile>*,.lrow>*{position:relative}
-.tile:active,.lrow:active{box-shadow:0 2px 6px rgba(18,60,40,.14),inset 0 1px 0 #fff}
+.tile:active,.lrow:active{box-shadow:0 2px 6px rgba(11,42,111,.18)}
 .ib{position:relative;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 -3px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.40)!important}
 .ib::after{content:'';position:absolute;left:6%;right:6%;top:3%;height:48%;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.04));pointer-events:none}
 .ib svg{position:relative;z-index:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
-.btn{border-width:1.8px;box-shadow:0 2px 6px rgba(18,60,40,.10),inset 0 1px 0 rgba(255,255,255,.9)}
-.btn.solid{background:linear-gradient(180deg,#2FA46A 0%,#1E7F4F 55%,#176A41 100%);box-shadow:0 4px 12px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn{border-width:1.8px;box-shadow:0 2px 6px rgba(11,42,111,.12)}
+.btn:not(.solid):not(.danger):not(.ghost){border-color:var(--bd)}
+.btn.solid{background:linear-gradient(180deg,#2FA46A 0%,#1E7F4F 55%,#176A41 100%);border-color:var(--bd);box-shadow:0 4px 12px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .btn.danger.solid{background:linear-gradient(180deg,#D9443A 0%,#B42318 60%,#9A1C13 100%)}
 .btn.ghost{box-shadow:none}
-.chips button{border:1.8px solid #A9C7B5;background:linear-gradient(180deg,#fff,#EEF6F1);box-shadow:0 2px 5px rgba(18,60,40,.10),inset 0 1px 0 #fff}
-.chips button.on{background:linear-gradient(180deg,#2FA46A,#1E7F4F 60%,#176A41);border-color:#176A41;box-shadow:0 3px 9px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
-.tabs2,.seg{border:1.5px solid #B9D6C4}
-.tabs2 button.on{border:1.5px solid #9CC4AC;background:linear-gradient(180deg,#fff,#F0F8F3)}
-.list{border:1.8px solid #B9D6C4;box-shadow:0 4px 12px rgba(18,60,40,.08)}
-.nav{border-top:2px solid #B9D6C4;box-shadow:0 -4px 16px rgba(18,40,74,.10)}
+.chips button{border:1.8px solid var(--bd);background:#fff;box-shadow:0 2px 5px rgba(11,42,111,.12)}
+.chips button.on{background:linear-gradient(180deg,#2FA46A,#1E7F4F 60%,#176A41);border-color:var(--bd);box-shadow:0 3px 9px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.tabs2,.seg{border:1.8px solid var(--bd)}
+.tabs2{background:#fff}
+.tabs2 button.on{border:1.5px solid var(--bd);background:#fff}
+.list{border:2px solid var(--bd);box-shadow:0 4px 12px rgba(11,42,111,.10)}
+.mem{border-top-color:#C7D2E6}
+.nav{background:#fff;border-top:2px solid var(--bd);box-shadow:0 -4px 16px rgba(11,42,111,.10)}
 .nav button span.p{border:1.5px solid transparent}
-.nav button.on span.p{border-color:#9CC4AC;background:linear-gradient(180deg,#F3FBF6,#D6EEDF);box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(30,127,79,.20)}
+.nav button.on span.p{border-color:var(--bd);background:#fff}
 .field input,.field select,.field textarea{border-width:1.5px}
 </style>
 </head>
@@ -444,7 +446,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.2';
+const WEB_VERSION = '10.3';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
