@@ -445,7 +445,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.4';
+const WEB_VERSION = '10.5';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2824,6 +2824,10 @@ function gpfRefresh(){
 /* ---------- assessment: marks & progress reports ---------- */
 const TERMS = [['t1','প্রথম প্রান্তিক'],['t2','দ্বিতীয় প্রান্তিক'],['t3','চূড়ান্ত প্রান্তিক']];
 const TERM_NAME = Object.fromEntries(TERMS);
+/* "শুধু তৃতীয় প্রান্তিক" mode: result and progress report from the 3rd term alone (no earlier-term table) */
+const only3 = () => !!DB.asOnly3;
+const T3_NAME = 'তৃতীয় প্রান্তিক মূল্যায়ন';
+const tName = t => only3() && t === 't3' ? T3_NAME : TERM_NAME[t];
 const RELIGION_SUBJ = {islam:'ইসলাম', hindu:'হিন্দু', buddha:'বৌদ্ধ', christ:'খ্রিষ্ট'};
 const RELIGION_SUBJ_IDS = Object.keys(RELIGION_SUBJ);
 const CO_SUBJ = new Set(['pe','art','music','arts']);
@@ -2906,14 +2910,19 @@ function assessment(){
   if (!cl.length) return head + `<div class="card empty"><span class="ib" style="background:#D23F74">${S(P.profile)}</span><p class="t2" style="font-size:14px;line-height:1.6">নম্বর দিতে আগে শিক্ষার্থী তালিকায় নাম যোগ করুন।</p><button class="btn solid" data-go="students">শিক্ষার্থী তালিকা খুলুন</button></div>`;
   if (!A.cls || !cl.some(([k]) => k === A.cls)) A.cls = cl[0][0];
   const st = A.sid && DB.students.find(x => x.id === A.sid);
+  if (A.view === 'report' && st && only3()) A.term = 't3';
   if (A.view === 'report' && st) return head + `<div class="sec" style="padding-top:16px">${reportCardView(st)}</div>`;
   const years = [...new Set([String(new Date().getFullYear()), ...Object.keys(DB.marks)])].sort().reverse();
+  const o3 = A.view !== 'entry' && only3();
+  if (o3) A.term = 't3';
   const top = `
     <div class="tabs2" role="tablist"><button role="tab" class="${A.view==='entry'?'on':''}" data-as-view="entry">নম্বর প্রদান</button><button role="tab" class="${A.view!=='entry'?'on':''}" data-as-view="sheet">ফলাফল ও রিপোর্ট</button></div>
+    ${A.view !== 'entry' ? `<div class="tabs2" role="tablist" aria-label="ফলাফলের ধরন"><button role="tab" class="${!o3?'on':''}" data-as-mode="all">প্রান্তিক অনুযায়ী</button><button role="tab" class="${o3?'on':''}" data-as-mode="t3">শুধু তৃতীয় প্রান্তিক</button></div>` : ''}
     <div class="row2">
       <div class="field"><label for="asYear">শিক্ষাবর্ষ</label>${sel('asYear', years.map(y => [y, bn(y)]), A.year)}</div>
-      <div class="field"><label for="asTerm">মূল্যায়ন</label>${sel('asTerm', TERMS, A.term)}</div>
+      ${o3 ? `<div class="field"><label>মূল্যায়ন</label><div class="psin" style="padding:11px 12px;font-weight:600">${T3_NAME}</div></div>` : `<div class="field"><label for="asTerm">মূল্যায়ন</label>${sel('asTerm', TERMS, A.term)}</div>`}
     </div>
+    ${o3 ? `<p class="hint" style="margin:-4px 0 0">ফলাফল, মেধাক্রম ও অগ্রগতি রিপোর্ট শুধু তৃতীয় প্রান্তিকের নম্বর থেকে হবে; আগের প্রান্তিকের নম্বর রিপোর্টে আসবে না।</p>` : ''}
     <div class="chips" role="tablist" aria-label="শ্রেণি">${cl.map(([k,l]) => `<button class="${k===A.cls?'on':''}" data-as-class="${k}">${l}</button>`).join('')}</div>`;
   return head + `<div class="sec" style="padding-top:16px">${top}${A.view === 'entry' ? marksEntry() : resultSheet()}</div>`;
 }
@@ -2944,11 +2953,11 @@ function marksEntry(){
 function resultSheet(){
   const A = UI.as, {list, ranked} = classResults(A.cls, A.year, A.term);
   const posOf = new Map(ranked.map(x => [x.st.id, x.pos]));
-  if (!ranked.length) return `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">${CLASS_NAME[A.cls]}-এর ${TERM_NAME[A.term]}-এ এখনও কোনো নম্বর দেওয়া হয়নি। "নম্বর প্রদান" ট্যাবে নম্বর দিন।</p></div>`;
+  if (!ranked.length) return `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">${CLASS_NAME[A.cls]}-এর ${tName(A.term)}-এ এখনও কোনো নম্বর দেওয়া হয়নি। "নম্বর প্রদান" ট্যাবে নম্বর দিন।</p></div>`;
   const gc = {}; ranked.forEach(x => { gc[x.r.grade] = (gc[x.r.grade] || 0) + 1; });
   return `
     <div class="card" style="gap:8px">
-      <b style="font-size:15px">${CLASS_NAME[A.cls]} · ${TERM_NAME[A.term]} · ${bn(A.year)}</b>
+      <b style="font-size:15px">${CLASS_NAME[A.cls]} · ${tName(A.term)} · ${bn(A.year)}</b>
       <div class="sumrow">${Object.keys(GRADE_COL).filter(g => gc[g]).map(g => `<span style="color:${GRADE_COL[g][0]};background:${GRADE_COL[g][1]}">${g}: ${bn(gc[g])} জন</span>`).join('')}</div>
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
@@ -2996,19 +3005,19 @@ function reportInner(st, year, term){
   const T = DB.teacher, r = termResult(st, year, term);
   const {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
   const att = yearAttendance(st, year);
-  const others = TERMS.filter(([t]) => termResult(st, year, t).done.length);
+  const others = only3() && term === 't3' ? [] : TERMS.filter(([t]) => termResult(st, year, t).done.length);
   const sub = [T.upazila && 'উপজেলা: ' + T.upazila, T.district && 'জেলা: ' + T.district].filter(Boolean).join(', ');
   const f1 = x => bn(Math.round(x * 10) / 10);
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '';
   const rowsN = r.rows.length + (others.length > 1 ? studentSubjects(st).length + 2 : 0) + (remark.length > 120 ? 2 : 0);
   return `<div class="rep a4${rowsN > 26 ? ' dense xd' : rowsN > 16 ? ' dense' : ''}">${logoWm()}
     <div class="h">${logoHead()}<div class="s">${esc(T.school)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-    <div class="ttl"><span>শিক্ষার্থীর অগ্রগতি প্রতিবেদন</span></div>
+    <div class="ttl"><span>শিক্ষার্থীর অগ্রগতি প্রতিবেদন${only3() && term === 't3' ? ' — ' + T3_NAME : ''}</span></div>
     <div class="info"><table><tr><td>নাম:</td><td><b>${esc(st.name)}</b></td></tr>
       <tr><td>শ্রেণি:</td><td>${CLASS_NAME[st.cls]||''}${st.section ? ' (' + esc(st.section) + ')' : ''} · রোল: ${st.roll ? esc(bn(st.roll)) : '–'}</td></tr>
       <tr><td>পিতার নাম:</td><td>${st.father ? esc(st.father) : '................................'}</td></tr>
       <tr><td>মাতার নাম:</td><td>${st.mother ? esc(st.mother) : '................................'}</td></tr>
-      <tr><td>মূল্যায়ন:</td><td>${TERM_NAME[term]}, শিক্ষাবর্ষ ${bn(year)}</td></tr></table>
+      <tr><td>মূল্যায়ন:</td><td>${tName(term)}, শিক্ষাবর্ষ ${bn(year)}</td></tr></table>
       ${PHOTOS[st.id] ? `<img class="ph" src="${PHOTOS[st.id]}" alt="">` : ''}</div>
     <table class="m"><thead><tr><th class="l">বিষয়</th><th>ধারাবাহিক</th><th>সামষ্টিক</th><th>মোট</th><th>গ্রেড</th><th>গ্রেড পয়েন্ট</th></tr></thead><tbody>
       ${r.rows.map(x => x.has
@@ -3030,7 +3039,7 @@ const REMARKS = ['অত্যন্ত ভালো ফলাফল, এভা�
 function reportCardView(st){
   const A = UI.as, remark = ((DB.remarks[A.year] || {})[A.term] || {})[st.id] || '';
   return `<button class="crumb" data-as-back>${ic('back',18)} ফলাফল তালিকায় ফিরুন</button>
-    <div class="tabs2" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${TERMS.map(([t, n]) => `<button role="tab" class="${A.term===t?'on':''}" data-as-term="${t}">${n.replace(' প্রান্তিক','')}</button>`).join('')}</div>
+    ${only3() ? `<div class="card" style="padding:10px 12px"><b style="font-size:14px">${T3_NAME} — অগ্রগতি রিপোর্ট</b></div>` : `<div class="tabs2" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${TERMS.map(([t, n]) => `<button role="tab" class="${A.term===t?'on':''}" data-as-term="${t}">${n.replace(' প্রান্তিক','')}</button>`).join('')}</div>`}
     <div class="card" style="gap:10px">
       ${field('asRemark','শিক্ষকের মন্তব্য', ta('asRemark', remark, 2, 'maxlength="200" placeholder="মন্তব্য লিখুন বা নিচ থেকে বেছে নিন"'))}
       <div class="chips" style="flex-wrap:wrap">${REMARKS.map((x, i) => `<button data-as-remark="${i}" style="font-weight:500;font-size:13px">${x}</button>`).join('')}</div>
@@ -3052,7 +3061,7 @@ function reportDoc(st, year, term){
 function reportText(st, year, term){
   const r = termResult(st, year, term), {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '';
-  return `${DB.teacher.school}\nঅগ্রগতি প্রতিবেদন — ${TERM_NAME[term]}, ${bn(year)}\n${st.name}, ${CLASS_NAME[st.cls]||''}, রোল ${st.roll ? bn(st.roll) : '–'}\n\n` +
+  return `${DB.teacher.school}\nঅগ্রগতি প্রতিবেদন — ${tName(term)}, ${bn(year)}\n${st.name}, ${CLASS_NAME[st.cls]||''}, রোল ${st.roll ? bn(st.roll) : '–'}\n\n` +
     r.done.map(x => `${x.name}: ${bn(Math.round(x.tot*10)/10)} (${x.grade})`).join('\n') +
     `\n\nমোট: ${bn(Math.round(r.tot*10)/10)}/${bn(r.full)} (${bn(Math.round(r.pct))}%), গ্রেড ${r.grade || '–'}, জিপিএ ${gpaTxt(r.gpa)}${me ? `, মেধাক্রম ${ordBn(me.pos)}` : ''}` + (remark ? `\nমন্তব্য: ${remark}` : '');
 }
@@ -3066,7 +3075,7 @@ function sheetDoc(cls, year, term){
   return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>ফলাফল শিট - ${CLASS_NAME[cls]}</title>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
   <style>@page{size:A4 landscape;margin:10mm}html,body{margin:0}${REPORT_CSS}.rep{border:0;padding:0}.rep table.m th,.rep table.m td{padding:3px 4px;font-size:12px}</style></head><body><div class="rep">
-  <div class="h"><div class="s">${esc(T.school)}</div><div class="sub">ফলাফল শিট — ${CLASS_NAME[cls]}, ${TERM_NAME[term]}, শিক্ষাবর্ষ ${bn(year)}</div></div>
+  <div class="h"><div class="s">${esc(T.school)}</div><div class="sub">ফলাফল শিট — ${CLASS_NAME[cls]}, ${tName(term)}, শিক্ষাবর্ষ ${bn(year)}</div></div>
   <table class="m"><thead><tr><th>রোল</th><th class="l">নাম</th>${subs.map(([, n]) => `<th>${esc(n)}</th>`).join('')}<th>মোট</th><th>%</th><th>গ্রেড</th><th>জিপিএ</th><th>মেধাক্রম</th></tr></thead><tbody>
   ${list.map(({st, r}) => `<tr><td>${st.roll ? esc(bn(st.roll)) : '–'}</td><td class="l">${esc(st.name)}</td>${subs.map(([sid]) => { const x = sid === '__rel' ? r.rows.find(y => RELIGION_SUBJ[y.sid] && y.has) : r.rows.find(y => y.sid === sid); return `<td class="${x && x.has && x.grade==='F' ? 'f' : ''}">${x && x.has ? f1(x.tot) : '—'}</td>`; }).join('')}
     <td><b>${r.done.length ? f1(r.tot) : '—'}</b></td><td>${r.done.length ? bn(Math.round(r.pct)) : '—'}</td><td>${r.grade || '—'}</td><td>${r.done.length ? gpaTxt(r.gpa) : '—'}</td><td>${posOf.has(st.id) ? bn(posOf.get(st.id)) : '—'}</td></tr>`).join('')}
@@ -3075,7 +3084,7 @@ function sheetDoc(cls, year, term){
 }
 function sheetText(cls, year, term){
   const {list, ranked} = classResults(cls, year, term), posOf = new Map(ranked.map(x => [x.st.id, x.pos]));
-  return `${DB.teacher.school}\nফলাফল — ${CLASS_NAME[cls]}, ${TERM_NAME[term]}, ${bn(year)}\n\n` +
+  return `${DB.teacher.school}\nফলাফল — ${CLASS_NAME[cls]}, ${tName(term)}, ${bn(year)}\n\n` +
     list.filter(x => x.r.done.length).map(({st, r}) => `রোল ${st.roll ? bn(st.roll) : '–'} ${st.name}: ${bn(Math.round(r.tot*10)/10)}/${bn(r.full)} (${bn(Math.round(r.pct))}%), ${r.grade}, জিপিএ ${gpaTxt(r.gpa)}, মেধাক্রম ${ordBn(posOf.get(st.id))}`).join('\n');
 }
 function onMarkInput(el){
@@ -6350,6 +6359,7 @@ document.addEventListener('click', e => {
     return confirmSheet('সদস্য মুছবেন?', 'এই সদস্যের তথ্য কমিটি থেকে মুছে যাবে।', 'মুছুন', () => { DB.committees[k] = DB.committees[k].filter(x => x.id !== id); if (save()) toast('সদস্য মুছে ফেলা হয়েছে'); }); }
   // assessment
   if (ds.asView) { UI.as.view = ds.asView; UI.as.sid = null; return render(); }
+  if (ds.asMode) { DB.asOnly3 = ds.asMode === 't3'; if (DB.asOnly3) UI.as.term = 't3'; save(); return render(); }
   if (ds.asClass) { UI.as.cls = ds.asClass; return render(); }
   if (ds.asSubj) { UI.as.subj = ds.asSubj; return render(); }
   if (ds.asTerm) { UI.as.term = ds.asTerm; return render(); }
