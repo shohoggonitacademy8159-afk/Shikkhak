@@ -446,7 +446,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.8';
+const WEB_VERSION = '10.9';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -717,7 +717,7 @@ const CLASSES = [
 ];
 const CLASS_NAME = Object.fromEntries(CLASSES);
 const CORE12 = [['bangla','বাংলা','আমার বাংলা বই'],['english','ইংরেজি','English for Today'],['math','গণিত','প্রাথমিক গণিত']];
-const CORE35 = [...CORE12,['science','প্রাথমিক বিজ্ঞান','প্রাথমিক বিজ্ঞান'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','বাংলাদেশ ও বিশ্বপরিচয়'],
+const CORE35 = [...CORE12,['bgs','বাংলাদেশ ও বিশ্বপরিচয়','বাংলাদেশ ও বিশ্বপরিচয়'],['science','প্রাথমিক বিজ্ঞান','প্রাথমিক বিজ্ঞান'],
   ['islam','ইসলাম ও নৈতিক শিক্ষা','ধর্ম শিক্ষা'],['hindu','হিন্দুধর্ম ও নৈতিক শিক্ষা','ধর্ম শিক্ষা'],['buddha','বৌদ্ধধর্ম ও নৈতিক শিক্ষা','ধর্ম শিক্ষা'],['christ','খ্রিষ্টধর্ম ও নৈতিক শিক্ষা','ধর্ম শিক্ষা']];
 const CO = [['pe','শারীরিক শিক্ষা ও স্বাস্থ্য','সহশিক্ষা'],['art','চারু ও কারুকলা','সহশিক্ষা'],['music','সংগীত','সহশিক্ষা']];
 const SUBJECTS = {
@@ -728,10 +728,10 @@ const SUBJECTS = {
 /* উন্নীত বিদ্যালয়ের জন্য ৬ষ্ঠ–১০ম শ্রেণি (সেটিংস থেকে চালু করা যায়; DB.extraClasses) */
 const REL4 = CORE35.filter(x => ['islam','hindu','buddha','christ'].includes(x[0]));
 const EXTRA_CLASSES = [['6','৬ষ্ঠ শ্রেণি','৬ষ্ঠ'],['7','৭ম শ্রেণি','৭ম'],['8','৮ম শ্রেণি','৮ম'],['9','৯ম শ্রেণি','৯ম'],['10','১০ম শ্রেণি','১০ম']];
-const SUBJ_68 = [['bangla','বাংলা','মাধ্যমিক'],['english','ইংরেজি','মাধ্যমিক'],['math','গণিত','মাধ্যমিক'],['science','বিজ্ঞান','মাধ্যমিক'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],...REL4,
+const SUBJ_68 = [['bangla','বাংলা','মাধ্যমিক'],['english','ইংরেজি','মাধ্যমিক'],['math','গণিত','মাধ্যমিক'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],['science','বিজ্ঞান','মাধ্যমিক'],...REL4,
   ['ict','তথ্য ও যোগাযোগ প্রযুক্তি','মাধ্যমিক'],['agri','কৃষিশিক্ষা / গার্হস্থ্য বিজ্ঞান','মাধ্যমিক'],['work','কর্ম ও জীবনমুখী শিক্ষা','মাধ্যমিক'],['pe','শারীরিক শিক্ষা ও স্বাস্থ্য','সহশিক্ষা'],['art','চারু ও কারুকলা','সহশিক্ষা']];
 const SUBJ_910 = [['bangla1','বাংলা ১ম পত্র','মাধ্যমিক'],['bangla2','বাংলা ২য় পত্র','মাধ্যমিক'],['english1','ইংরেজি ১ম পত্র','মাধ্যমিক'],['english2','ইংরেজি ২য় পত্র','মাধ্যমিক'],['math','গণিত','মাধ্যমিক'],
-  ['ict','তথ্য ও যোগাযোগ প্রযুক্তি','মাধ্যমিক'],...REL4,['science','বিজ্ঞান','মাধ্যমিক'],['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],['career','ক্যারিয়ার শিক্ষা','মাধ্যমিক'],['pe','শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা','সহশিক্ষা']];
+  ['ict','তথ্য ও যোগাযোগ প্রযুক্তি','মাধ্যমিক'],...REL4,['bgs','বাংলাদেশ ও বিশ্বপরিচয়','মাধ্যমিক'],['science','বিজ্ঞান','মাধ্যমিক'],['career','ক্যারিয়ার শিক্ষা','মাধ্যমিক'],['pe','শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা','সহশিক্ষা']];
 ['6','7','8'].forEach(k => SUBJECTS[k] = SUBJ_68); ['9','10'].forEach(k => SUBJECTS[k] = SUBJ_910);
 const BASE_CLASSES = CLASSES.slice();
 const SUBJ_COLORS = ['#1E8A55','#2563C9','#7C4DCC','#0E8C82','#D23F74','#E0701A','#4F46E5','#C27C0E','#1F4E8C','#B4235A','#0F766E','#6D3FB8'];
@@ -5807,7 +5807,7 @@ const psSubjName = (cls, id) => PS_SUBJ_SHORT[id] || ((psSubjects(cls).find(x =>
 /* Daily tracker is per subject: 1st–2nd class 3 subjects, 3rd–5th class 6 subjects, pre-primary one overall row.
    DB.daily[date][cls] = {hw, s:{sid:{r}}, m:{subj:{sid:{l:1|0, h:'done'|'part'|'no'}}}} */
 const PS_DSUB_LOW = [['bangla','বাংলা'],['english','ইংরেজি'],['math','গণিত']];
-const PS_DSUB_HIGH = [...PS_DSUB_LOW, ['science','বিজ্ঞান'],['bgs','বাওবি'],['religion','ধর্ম']];
+const PS_DSUB_HIGH = [...PS_DSUB_LOW, ['bgs','বাওবি'],['science','বিজ্ঞান'],['religion','ধর্ম']];
 function psRecNorm(r){
   if (!r) return r;
   r.s = r.s || {}; r.m = r.m || {};
