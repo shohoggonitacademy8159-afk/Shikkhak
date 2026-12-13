@@ -295,6 +295,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 #blockOv{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}.blkbox{background:#fff;border-radius:18px;padding:22px 18px;max-width:380px;width:100%;text-align:center}.admrow{background:#fff;border:1px solid #E3E8EF;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px}.admrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.admrow .t2{font-size:12.5px}.admrow .top>span{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
+.sbnav{display:flex;align-items:center;gap:8px;margin:2px 0}.sbnav .btn{flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbnav .btn[disabled]{opacity:.45}.sbnav>.t2{flex:none;font-size:13px}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
 .pfopt.on{border-color:#1E7F4F;background:#EEF8F2}.pfopt .grow{display:flex;flex-direction:column;gap:2px;min-width:0}.pfopt b{font-size:14px}.pfs{font-size:17px;color:#24364F}
@@ -445,7 +446,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.7';
+const WEB_VERSION = '10.8';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2933,9 +2934,12 @@ function marksEntry(){
   const filled = sid => { const b = markBox(A.year, A.term, A.cls, sid); return studentsFor(sid).filter(st => b[st.id] && (b[st.id].c !== '' || b[st.id].s !== '')).length; };
   const mx = subjMax(A.cls, A.subj), box = markBox(A.year, A.term, A.cls, A.subj), rows = studentsFor(A.subj);
   const subjName = (subs.find(x => x[0] === A.subj) || [])[1];
+  const si = subs.findIndex(x => x[0] === A.subj), prev = subs[si - 1], next = subs[si + 1];
+  const nav = pos => `<div class="sbnav"${pos ? ' style="margin-top:4px"' : ''}><button class="btn" data-as-subj="${prev ? esc(prev[0]) : ''}" data-as-nav ${prev ? '' : 'disabled'} aria-label="আগের বিষয়">${ic('back',18)} ${prev ? esc(prev[1]) : 'আগের বিষয়'}</button><span class="t2">${bn(si + 1)}/${bn(subs.length)}</span><button class="btn solid" data-as-subj="${next ? esc(next[0]) : ''}" data-as-nav ${next ? '' : 'disabled'} aria-label="পরের বিষয়">${next ? esc(next[1]) : 'শেষ বিষয়'} <span style="display:inline-flex;transform:scaleX(-1)">${ic('back',18)}</span></button></div>`;
   return `
     <div class="chips" role="tablist" aria-label="বিষয়">${subs.map(([sid, name]) => { const f = filled(sid), n = studentsFor(sid).length;
       return `<button class="${sid===A.subj?'on':''}" data-as-subj="${esc(sid)}">${esc(name)}${n && f === n ? ' ✓' : f ? ` (${bn(f)}/${bn(n)})` : ''}</button>`; }).join('')}</div>
+    ${nav(0)}
     <div class="card" style="gap:4px;padding:12px">
       <b style="font-size:15px">${esc(subjName)} · ${CLASS_NAME[A.cls]} · ${TERM_NAME[A.term]}</b>
       <span class="t2" style="font-size:13px">${mx.s ? `ধারাবাহিক ${bn(mx.c)} + সামষ্টিক ${bn(mx.s)} = মোট ১০০` : 'শুধু ধারাবাহিক মূল্যায়ন, পূর্ণমান ১০০'}। লিখলেই সংরক্ষিত হয়।</span>
@@ -2944,11 +2948,12 @@ function marksEntry(){
       <div class="mkhead"><span style="width:40px">রোল</span><span class="grow">নাম</span><span style="width:54px;text-align:center">${mx.s ? 'ধারা.' : 'নম্বর'}<br>${bn(mx.c)}</span>${mx.s ? `<span style="width:54px;text-align:center">সামষ্টিক<br>${bn(mx.s)}</span>` : ''}<span style="width:42px;text-align:right">মোট</span></div>
       ${rows.map(st => { const m = box[st.id] || {}; const t = num(m.c) + (mx.s ? num(m.s) : 0); const has = (m.c ?? '') !== '' || (m.s ?? '') !== '';
         return `<div class="mkrow"><span class="rollb">${st.roll ? esc(bn(st.roll)) : '–'}</span><span class="grow t1" style="font-weight:600;font-size:14px">${esc(st.name)}</span>
-          <input class="mk" inputmode="decimal" aria-label="${esc(st.name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-mk="${st.id}" data-part="c" data-max="${mx.c}" value="${esc(m.c != null ? bn(m.c) : '')}">
-          ${mx.s ? `<input class="mk" inputmode="decimal" aria-label="${esc(st.name)} সামষ্টিক নম্বর" data-mk="${st.id}" data-part="s" data-max="${mx.s}" value="${esc(m.s != null ? bn(m.s) : '')}">` : ''}
+          <input class="mk" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-mk="${st.id}" data-part="c" data-max="${mx.c}" value="${esc(m.c != null ? bn(m.c) : '')}">
+          ${mx.s ? `<input class="mk" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} সামষ্টিক নম্বর" data-mk="${st.id}" data-part="s" data-max="${mx.s}" value="${esc(m.s != null ? bn(m.s) : '')}">` : ''}
           <span class="mktot" id="mt_${st.id}">${has ? bn(Math.round(t * 10) / 10) : '–'}</span></div>`; }).join('')}
     </div>` : '<div class="card empty"><p class="t2" style="font-size:14px">এই বিষয়ের জন্য কোনো শিক্ষার্থী নেই। ধর্ম শিক্ষার ক্ষেত্রে শিক্ষার্থীর প্রোফাইলে ধর্ম ঠিক আছে কিনা দেখুন।</p></div>'}
-    <p class="hint">পূর্ণমানের বেশি নম্বর লিখলে ঘর লাল হবে এবং সংরক্ষিত হবে না।</p>`;
+    ${rows.length ? nav(1) : ''}
+    <p class="hint">পূর্ণমানের বেশি নম্বর লিখলে ঘর লাল হবে এবং সংরক্ষিত হবে না। কিবোর্ডের পরের (→) বোতাম চাপলে পরের ঘরে যাবে; শেষ ঘরের পর পরের বিষয় খুলবে। উপরে-নিচের তীর বোতামেও আগের/পরের বিষয়ে যাওয়া যায়।</p>`;
 }
 function resultSheet(){
   const A = UI.as, {list, ranked} = classResults(A.cls, A.year, A.term);
@@ -6253,6 +6258,13 @@ function bindView(r){
     if (y) y.addEventListener('change', () => { UI.as.year = y.value; render(); });
     if (t) t.addEventListener('change', () => { UI.as.term = t.value; render(); });
     document.querySelectorAll('[data-mk]').forEach(el => el.addEventListener('input', () => onMarkInput(el)));
+    const mks = [...document.querySelectorAll('input.mk')];
+    mks.forEach((el, i) => el.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== 'Tab' || e.shiftKey) return;
+      if (i < mks.length - 1) { if (e.key === 'Enter') { e.preventDefault(); mks[i + 1].focus(); mks[i + 1].select && mks[i + 1].select(); } return; }
+      const nb = document.querySelector('.sbnav .btn.solid:not([disabled])'); if (!nb) return;
+      e.preventDefault(); nb.click(); const f = document.querySelector('input.mk'); if (f) { f.focus(); toast('পরের বিষয়: ' + ((assessSubjectsFor(UI.as.cls).find(x => x[0] === UI.as.subj) || [])[1] || '')); }
+    }));
     const rm = document.getElementById('asRemark');
     if (rm) rm.addEventListener('input', () => {
       const A = UI.as; DB.remarks[A.year] = DB.remarks[A.year] || {}; DB.remarks[A.year][A.term] = DB.remarks[A.year][A.term] || {};
@@ -6396,7 +6408,8 @@ document.addEventListener('click', e => {
   if (ds.asView) { UI.as.view = ds.asView; UI.as.sid = null; return render(); }
   if (ds.asMode) { DB.asOnly3 = ds.asMode === 't3'; if (DB.asOnly3) UI.as.term = 't3'; save(); return render(); }
   if (ds.asClass) { UI.as.cls = ds.asClass; return render(); }
-  if (ds.asSubj) { UI.as.subj = ds.asSubj; return render(); }
+  if (ds.asSubj) { UI.as.subj = ds.asSubj; render(); if ('asNav' in ds) { const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); }
+    const c = document.querySelector('.chips [data-as-subj].on'); if (c && c.scrollIntoView) c.scrollIntoView({block:'nearest', inline:'center'}); return; }
   if (ds.asTerm) { UI.as.term = ds.asTerm; return render(); }
   if (ds.asReport) { UI.as.sid = ds.asReport; UI.as.view = 'report'; window.scrollTo(0,0); return render(); }
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
