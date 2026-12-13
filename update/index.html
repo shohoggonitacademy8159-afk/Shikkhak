@@ -446,7 +446,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.10';
+const WEB_VERSION = '10.11';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2952,7 +2952,7 @@ function marksEntry(){
           ${mx.s ? `<input class="mk" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} সামষ্টিক নম্বর" data-mk="${st.id}" data-part="s" data-max="${mx.s}" value="${esc(m.s != null ? bn(m.s) : '')}">` : ''}
           <span class="mktot" id="mt_${st.id}">${has ? bn(Math.round(t * 10) / 10) : '–'}</span></div>`; }).join('')}
     </div>` : '<div class="card empty"><p class="t2" style="font-size:14px">এই বিষয়ের জন্য কোনো শিক্ষার্থী নেই। ধর্ম শিক্ষার ক্ষেত্রে শিক্ষার্থীর প্রোফাইলে ধর্ম ঠিক আছে কিনা দেখুন।</p></div>'}
-    ${rows.length ? nav(1) : ''}
+    ${rows.length ? `<button class="btn solid big full" data-as-save>✓ সংরক্ষণ করুন</button><p id="mkStat" class="t2" style="margin:-2px 0 0;font-size:13px;font-weight:600;color:#17663F;text-align:center">নম্বর লিখলেই নিজে থেকে সংরক্ষিত হয়</p>${nav(1)}` : ''}
     <p class="hint">পূর্ণমানের বেশি নম্বর লিখলে ঘর লাল হবে এবং সংরক্ষিত হবে না। কিবোর্ডের পরের (→) বোতাম চাপলে পরের ঘরে যাবে; শেষ ঘরের পর পরের বিষয় খুলবে। উপরে-নিচের তীর বোতামেও আগের/পরের বিষয়ে যাওয়া যায়।</p>`;
 }
 function resultSheet(){
@@ -3129,7 +3129,7 @@ function sheetText(cls, year, term){
 function onMarkInput(el){
   const A = UI.as, max = num(el.dataset.max), raw = toEn(el.value).trim();
   const v = raw === '' ? '' : parseFloat(raw);
-  if (raw !== '' && (!isFinite(v) || v < 0 || v > max)) { el.classList.add('bad'); return; }
+  if (raw !== '' && (!isFinite(v) || v < 0 || v > max)) { el.classList.add('bad'); mkStatus(`⚠ পূর্ণমান ${bn(max)}-এর বেশি বা ভুল নম্বর — লাল ঘরটি সংরক্ষিত হয়নি`, true); return; }
   el.classList.remove('bad');
   const box = markBox(A.year, A.term, A.cls, A.subj, true), id = el.dataset.mk;
   const m = box[id] || {}; m[el.dataset.part] = v; box[id] = m;
@@ -3137,6 +3137,17 @@ function onMarkInput(el){
   save();
   const mx = subjMax(A.cls, A.subj), t = document.getElementById('mt_' + id);
   if (t) t.textContent = box[id] ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–';
+  if (!document.querySelector('input.mk.bad')) mkStatus('✓ সংরক্ষিত হয়েছে — ' + new Date().toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit', second:'2-digit'}));
+}
+function mkStatus(txt, bad){ const e = document.getElementById('mkStat'); if (!e) return; e.textContent = txt; e.style.color = bad ? '#B42318' : '#17663F'; }
+function mkSaveNow(){
+  const bad = document.querySelectorAll('input.mk.bad').length;
+  document.querySelectorAll('input.mk:not(.bad)').forEach(el => onMarkInput(el));
+  if (!save()) return;
+  if (cloudOn()) cloudSync(true).catch(() => {});
+  const A = UI.as, box = markBox(A.year, A.term, A.cls, A.subj), n = Object.keys(box).length;
+  if (bad) { mkStatus(`⚠ ${bn(bad)}টি লাল ঘর সংরক্ষিত হয়নি — পূর্ণমানের মধ্যে নম্বর লিখুন`, true); return toast(`${bn(bad)}টি ঘরে ভুল নম্বর — ঠিক করে আবার সংরক্ষণ করুন`); }
+  mkStatus(`✓ সংরক্ষিত হয়েছে — ${bn(n)} জনের নম্বর`); toast(`${TERM_NAME[A.term]}: ${bn(n)} জনের নম্বর সংরক্ষিত হয়েছে${cloudOn() ? ' (অনলাইনেও যাচ্ছে)' : ''}`);
 }
 
 /* ---------- 8th National Pay Scale (2015) ---------- */
@@ -6414,6 +6425,7 @@ document.addEventListener('click', e => {
   if (ds.asReport) { UI.as.sid = ds.asReport; UI.as.view = 'report'; window.scrollTo(0,0); return render(); }
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
   if (ds.asRemark) { const rm = document.getElementById('asRemark'); if (rm) { rm.value = REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
+  if ('asSave' in ds) return mkSaveNow();
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
   if ('asPrintAll' in ds) { const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
     if (!list.length) return toast('কোনো শিক্ষার্থীর নম্বর দেওয়া হয়নি'); return printDoc(`অগ্রগতি প্রতিবেদন - ${CLASS_NAME[UI.as.cls]}`, reportsDoc(list, UI.as.year, UI.as.term, DB.repPP || 1)); }
