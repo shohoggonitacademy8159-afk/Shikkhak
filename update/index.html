@@ -445,7 +445,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.5';
+const WEB_VERSION = '10.6';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2959,8 +2959,12 @@ function resultSheet(){
     <div class="card" style="gap:8px">
       <b style="font-size:15px">${CLASS_NAME[A.cls]} · ${tName(A.term)} · ${bn(A.year)}</b>
       <div class="sumrow">${Object.keys(GRADE_COL).filter(g => gc[g]).map(g => `<span style="color:${GRADE_COL[g][0]};background:${GRADE_COL[g][1]}">${g}: ${bn(gc[g])} জন</span>`).join('')}</div>
+      <div class="field" style="margin:2px 0 0"><label>সবার রিপোর্ট কার্ড — এক পাতায় কয়টি</label><div class="chips" role="radiogroup" aria-label="এক পাতায় কয়টি রিপোর্ট">${REP_PP.map(([n, l]) => `<button role="radio" aria-checked="${(DB.repPP || 1) === n}" class="${(DB.repPP || 1) === n ? 'on' : ''}" data-as-pp="${n}">${l}</button>`).join('')}</div></div>
+      <button class="btn solid" data-as-print-all>${ic('doc',18)} সবার রিপোর্ট কার্ড প্রিন্ট / PDF (${bn(ranked.length)} জন)</button>
+      ${(DB.repPP || 1) > 1 ? `<p class="hint" style="margin:-2px 0 0">${(DB.repPP || 1) === 2 ? 'এক A4 পাতায় ২টি রিপোর্ট আড়াআড়ি থাকবে — মাঝের দাগ বরাবর কাটলে A5 মাপের ২টি রিপোর্ট।' : 'এক A4 পাতায় ৪টি রিপোর্ট (A6 মাপ) — লেখা ছোট হবে।'}</p>` : ''}
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
+    <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
     <p class="hint">শিক্ষার্থীর নামে চাপলে তার অগ্রগতি রিপোর্ট কার্ড খুলবে।</p>
     <div class="list">${list.map(({st, r}) => `<button class="mem tap" data-as-report="${st.id}">
       <span class="rollb">${st.roll ? esc(bn(st.roll)) : '–'}</span>
@@ -2974,6 +2978,7 @@ const REPORT_CSS = LOGO_CSS + `
 .rep .h{text-align:center;border-bottom:2px solid #4F46E5;padding-bottom:8px;margin-bottom:10px}
 .rep .h .s{font-size:20px;font-weight:700;color:#12284A}
 .rep .h .sub{font-size:12px;color:#333}
+.rep .h2{display:flex;align-items:center;gap:10px}.rep .h2 .hm{flex:1;min-width:0}.rep .lgs{width:62px;height:62px;object-fit:contain;flex:none}.rep.a4.dense .lgs{width:52px;height:52px}
 .rep .ttl{text-align:center;margin:4px 0 10px}
 .rep .ttl span{display:inline-block;font-size:17px;font-weight:700;border:1.5px solid #12284A;border-radius:6px;padding:1px 16px}
 .rep .info{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
@@ -3001,6 +3006,13 @@ const REPORT_CSS = LOGO_CSS + `
 .rep.a4.xd{font-size:10.5px;line-height:1.25}.rep.a4.xd table.m th,.rep.a4.xd table.m td{padding:1px 3px}
 .rep.a4.dense .ph{width:66px;height:66px}.rep.a4.dense .lg{height:42px}.rep.a4.dense .sg{margin-top:28px}.rep.a4.dense .rm{min-height:30px}
 `;
+/* report header: with two logos (e.g. government seal left, DPE right) they sit on both sides of the school name */
+function repHead(sub){
+  const T = DB.teacher, L = logoL(), Rt = logoR(), on = T.logoTop !== false;
+  const mid = `<div class="s">${esc(T.school)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}`;
+  if (on && L && Rt) return `<div class="h h2"><img class="lgs" src="${L}" alt="লোগো"><div class="hm">${mid}</div><img class="lgs" src="${Rt}" alt="লোগো"></div>`;
+  return `<div class="h">${logoHead()}${mid}</div>`;
+}
 function reportInner(st, year, term){
   const T = DB.teacher, r = termResult(st, year, term);
   const {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
@@ -3011,7 +3023,7 @@ function reportInner(st, year, term){
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '';
   const rowsN = r.rows.length + (others.length > 1 ? studentSubjects(st).length + 2 : 0) + (remark.length > 120 ? 2 : 0);
   return `<div class="rep a4${rowsN > 26 ? ' dense xd' : rowsN > 16 ? ' dense' : ''}">${logoWm()}
-    <div class="h">${logoHead()}<div class="s">${esc(T.school)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+    ${repHead(sub)}
     <div class="ttl"><span>শিক্ষার্থীর অগ্রগতি প্রতিবেদন${only3() && term === 't3' ? ' — ' + T3_NAME : ''}</span></div>
     <div class="info"><table><tr><td>নাম:</td><td><b>${esc(st.name)}</b></td></tr>
       <tr><td>শ্রেণি:</td><td>${CLASS_NAME[st.cls]||''}${st.section ? ' (' + esc(st.section) + ')' : ''} · রোল: ${st.roll ? esc(bn(st.roll)) : '–'}</td></tr>
@@ -3058,6 +3070,28 @@ function reportDoc(st, year, term){
   .rep .sg{margin-top:auto;padding-top:30px}
   @media print{.noprint,nav,header.hdr,button{display:none!important}}</style></head><body>${reportInner(st, year, term)}</body></html>`;
 }
+/* all report cards of a class: 1, 2 (each turned sideways, cut in half → A5) or 4 (A6) on one A4 page */
+const REP_PP = [[1,'১টি'],[2,'২টি'],[4,'৪টি']];
+function reportsDoc(list, year, term, pp){
+  pp = [1, 2, 4].includes(+pp) ? +pp : 1;
+  const pages = []; for (let i = 0; i < list.length; i += pp) pages.push(list.slice(i, i + pp));
+  /* zoom (not transform) shrinks the layout box too, so print never splits a card across pages; the 2-up cards are laid
+     out at the page top and only turned sideways by a transform */
+  const body = pp === 1 ? list.map(st => reportInner(st, year, term)).join('')
+    : pages.map(g => `<div class="pg">${g.map((st, i) => `<div class="in${pp === 2 ? ' r' + i : ''}">${reportInner(st, year, term)}</div>`).join('')}</div>`).join('');
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>অগ্রগতি প্রতিবেদন</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff}body{width:194mm;margin:0 auto}${REPORT_CSS}
+  .rep{width:194mm;min-height:268mm;display:flex;flex-direction:column;page-break-after:always;break-after:page}
+  .rep .sg{margin-top:auto;padding-top:30px}
+  ${pp === 1 ? '' : `.pg{position:relative;width:194mm;height:272mm;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}
+  .in{width:194mm;height:268mm}.in .rep{height:268mm;min-height:0;overflow:hidden;page-break-after:auto;break-after:auto}`}
+  ${pp === 2 ? `.in{position:absolute;left:0;top:0;zoom:.70;transform-origin:0 0}.r0{transform:translateY(194mm) rotate(-90deg)}.r1{transform:translateY(388mm) rotate(-90deg)}
+  .pg::after{content:'';position:absolute;left:0;right:0;top:136mm;border-top:1px dashed #999}` : ''}
+  ${pp === 4 ? `.pg{display:grid;grid-template-columns:97mm 97mm;grid-template-rows:136mm 136mm}.in{zoom:.5}
+  .pg::before{content:'';position:absolute;left:97mm;top:0;bottom:0;border-left:1px dashed #999}.pg::after{content:'';position:absolute;left:0;right:0;top:136mm;border-top:1px dashed #999}` : ''}
+  .rep:last-child{page-break-after:auto;break-after:auto}</style></head><body>${body}</body></html>`;
+}
 function reportText(st, year, term){
   const r = termResult(st, year, term), {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '';
@@ -3075,7 +3109,7 @@ function sheetDoc(cls, year, term){
   return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>ফলাফল শিট - ${CLASS_NAME[cls]}</title>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
   <style>@page{size:A4 landscape;margin:10mm}html,body{margin:0}${REPORT_CSS}.rep{border:0;padding:0}.rep table.m th,.rep table.m td{padding:3px 4px;font-size:12px}</style></head><body><div class="rep">
-  <div class="h"><div class="s">${esc(T.school)}</div><div class="sub">ফলাফল শিট — ${CLASS_NAME[cls]}, ${tName(term)}, শিক্ষাবর্ষ ${bn(year)}</div></div>
+  ${repHead(`ফলাফল শিট — ${CLASS_NAME[cls]}, ${tName(term)}, শিক্ষাবর্ষ ${bn(year)}`)}
   <table class="m"><thead><tr><th>রোল</th><th class="l">নাম</th>${subs.map(([, n]) => `<th>${esc(n)}</th>`).join('')}<th>মোট</th><th>%</th><th>গ্রেড</th><th>জিপিএ</th><th>মেধাক্রম</th></tr></thead><tbody>
   ${list.map(({st, r}) => `<tr><td>${st.roll ? esc(bn(st.roll)) : '–'}</td><td class="l">${esc(st.name)}</td>${subs.map(([sid]) => { const x = sid === '__rel' ? r.rows.find(y => RELIGION_SUBJ[y.sid] && y.has) : r.rows.find(y => y.sid === sid); return `<td class="${x && x.has && x.grade==='F' ? 'f' : ''}">${x && x.has ? f1(x.tot) : '—'}</td>`; }).join('')}
     <td><b>${r.done.length ? f1(r.tot) : '—'}</b></td><td>${r.done.length ? bn(Math.round(r.pct)) : '—'}</td><td>${r.grade || '—'}</td><td>${r.done.length ? gpaTxt(r.gpa) : '—'}</td><td>${posOf.has(st.id) ? bn(posOf.get(st.id)) : '—'}</td></tr>`).join('')}
@@ -6215,6 +6249,7 @@ function bindView(r){
   }
   if (r === 'assessment') {
     const y = document.getElementById('asYear'), t = document.getElementById('asTerm');
+    if (document.querySelector('[data-logo-file]')) bindLogo();
     if (y) y.addEventListener('change', () => { UI.as.year = y.value; render(); });
     if (t) t.addEventListener('change', () => { UI.as.term = t.value; render(); });
     document.querySelectorAll('[data-mk]').forEach(el => el.addEventListener('input', () => onMarkInput(el)));
@@ -6366,6 +6401,9 @@ document.addEventListener('click', e => {
   if (ds.asReport) { UI.as.sid = ds.asReport; UI.as.view = 'report'; window.scrollTo(0,0); return render(); }
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
   if (ds.asRemark) { const rm = document.getElementById('asRemark'); if (rm) { rm.value = REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
+  if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
+  if ('asPrintAll' in ds) { const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
+    if (!list.length) return toast('কোনো শিক্ষার্থীর নম্বর দেওয়া হয়নি'); return printDoc(`অগ্রগতি প্রতিবেদন - ${CLASS_NAME[UI.as.cls]}`, reportsDoc(list, UI.as.year, UI.as.term, DB.repPP || 1)); }
   if ('asPrint' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st) printDoc(`অগ্রগতি প্রতিবেদন - ${st.name}`, reportDoc(st, UI.as.year, UI.as.term)); return; }
   if ('asCopy' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st) copyText(reportText(st, UI.as.year, UI.as.term), 'রিপোর্ট কপি হয়েছে — অভিভাবককে পাঠাতে পারেন'); return; }
   if ('asPrintSheet' in ds) return printDoc(`ফলাফল শিট - ${CLASS_NAME[UI.as.cls]}`, sheetDoc(UI.as.cls, UI.as.year, UI.as.term));
