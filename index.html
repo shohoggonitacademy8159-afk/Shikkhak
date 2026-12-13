@@ -446,7 +446,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.9';
+const WEB_VERSION = '10.10';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2834,7 +2834,7 @@ const RELIGION_SUBJ_IDS = Object.keys(RELIGION_SUBJ);
 const CO_SUBJ = new Set(['pe','art','music','arts']);
 // Marks for classes 1–5: physical & mental health education (50) and শিল্পকলা — arts & crafts with music — (50).
 // Lesson plans keep the separate subjects; only assessment uses this list.
-const CO_ASSESS = [['pe','শারীরিক ও মানসিক স্বাস্থ্য শিক্ষা','সহশিক্ষা'],['arts','শিল্পকলা','সহশিক্ষা']];
+const CO_ASSESS = [['arts','শিল্পকলা','সহশিক্ষা'],['pe','শারীরিক ও মানসিক স্বাস্থ্য শিক্ষা','সহশিক্ষা']];
 /* classes 1–2 (2026 guideline): also সামাজিক ও প্রাথমিক বিজ্ঞান (সমন্বিত) and ধর্ম ও নৈতিক শিক্ষা — 100% continuous */
 const AS_LOW_EXTRA = [['sps','সামাজিক ও প্রাথমিক বিজ্ঞান (সমন্বিত)','সমন্বিত'], ...CORE35.filter(x => RELIGION_SUBJ_IDS.includes(x[0]))];
 function assessSubjectsFor(cls){
