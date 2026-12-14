@@ -454,7 +454,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.12';
+const WEB_VERSION = '10.13';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2897,8 +2897,22 @@ function termResult(st, year, term){
   const gpa = done.length ? (failed.length ? 0 : Math.round(done.reduce((a, r) => a + r.gp, 0) / done.length * 100) / 100) : null;
   return {rows, done, tot, full, pct, grade: full ? gradeOf(pct) : '', failed, gpa};
 }
+/* students left out of a result sheet / report cards (per year, assessment and class) */
+const asExKey = (year, term, cls) => `${year}|${term}|${cls}`;
+const asExcl = (year, term, cls) => new Set(((DB.asExcl || {})[asExKey(year, term, cls)]) || []);
+/* a tick list to leave students out of a document: ticked = included */
+function exclBox(id, students, ex, attr, note){
+  const n = students.filter(st => ex.has(st.id)).length, open = (UI.exclOpen || {})[id];
+  return `<details class="card exclbox" data-excl-box="${id}"${open ? ' open' : ''} style="padding:12px 14px"><summary style="font-weight:700;font-size:14px;cursor:pointer">কাউকে বাদ দিন${n ? ` <span style="color:#B42318">(${bn(n)} জন বাদ)</span>` : ''}</summary>
+    <p class="hint" style="margin:6px 0 8px">${note} টিক তুলে দিলে ওই শিক্ষার্থী বাদ যাবে; আবার টিক দিলে ফিরে আসবে।</p>
+    <div class="row2" style="margin-bottom:8px"><button class="btn" ${attr}="@all">সবাই থাকবে</button><button class="btn" ${attr}="@none">সবাই বাদ</button></div>
+    <div style="display:flex;flex-direction:column;gap:6px">${students.map(st => { const on = !ex.has(st.id);
+      return `<button class="tgchk${on ? ' on' : ''}" ${attr}="${st.id}" role="checkbox" aria-checked="${on}"><span class="pschk${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span class="grow"><b>${st.roll ? 'রোল ' + esc(bn(st.roll)) + ' · ' : ''}${esc(st.name)}</b>${on ? '' : '<span class="t2" style="display:block;font-size:12px;color:#B42318">বাদ</span>'}</span>${CLASS_NAME[st.cls] && attr === 'data-ex-excl' ? `<span class="t2" style="font-size:12px">${CLASS_NAME[st.cls]}</span>` : ''}</button>`; }).join('')}</div></details>`;
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.exclBox) UI.exclOpen = Object.assign(UI.exclOpen || {}, {[d.dataset.exclBox]: d.open}); }, true);
+function exclToggle(cur, id, all){ const ex = new Set(cur || []); if (id === '@all') ex.clear(); else if (id === '@none') all.forEach(x => ex.add(x)); else if (ex.has(id)) ex.delete(id); else ex.add(id); return [...ex]; }
 function classResults(cls, year, term){
-  const list = sortedStudents(cls).map(st => ({st, r: termResult(st, year, term)}));
+  const ex = asExcl(year, term, cls), list = sortedStudents(cls).filter(st => !ex.has(st.id)).map(st => ({st, r: termResult(st, year, term)}));
   // Rank by percentage (fair when some subjects are not yet marked), then by total marks.
   const key = x => Math.round(x.r.pct * 100) + ':' + x.r.tot;
   const ranked = list.filter(x => x.r.done.length).sort((a, b) => b.r.pct - a.r.pct || b.r.tot - a.r.tot);
@@ -3019,7 +3033,8 @@ function marksBySubject(){
 function resultSheet(){
   const A = UI.as, {list, ranked} = classResults(A.cls, A.year, A.term);
   const posOf = new Map(ranked.map(x => [x.st.id, x.pos]));
-  if (!ranked.length) return `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">${CLASS_NAME[A.cls]}-এর ${tName(A.term)}-এ এখনও কোনো নম্বর দেওয়া হয়নি। "নম্বর প্রদান" ট্যাবে নম্বর দিন।</p></div>`;
+  const exHtml = exclBox('as', sortedStudents(A.cls), asExcl(A.year, A.term, A.cls), 'data-as-excl', 'বাদ দেওয়া শিক্ষার্থী ফলাফল শিট, মেধাক্রম ও সবার রিপোর্ট কার্ডে আসবে না।');
+  if (!ranked.length) return exHtml + `<div class="card empty"><p class="t2" style="font-size:14px;line-height:1.6">${CLASS_NAME[A.cls]}-এর ${tName(A.term)}-এ এখনও কোনো নম্বর দেওয়া হয়নি। "নম্বর প্রদান" ট্যাবে নম্বর দিন।</p></div>`;
   const gc = {}; ranked.forEach(x => { gc[x.r.grade] = (gc[x.r.grade] || 0) + 1; });
   return `
     <div class="card" style="gap:8px">
@@ -3031,6 +3046,7 @@ function resultSheet(){
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
     <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
+    ${exHtml}
     <p class="hint">শিক্ষার্থীর নামে চাপলে তার অগ্রগতি রিপোর্ট কার্ড খুলবে।</p>
     <div class="list">${list.map(({st, r}) => `<button class="mem tap" data-as-report="${st.id}">
       <span class="rollb">${st.roll ? esc(bn(st.roll)) : '–'}</span>
@@ -4766,7 +4782,7 @@ function exView(){
       <td><button class="exx" data-ex-delrow="${r.id}" aria-label="এই দিন মুছুন">✕</button></td></tr>`).join('');
   const stuAll = activeStudents().filter(s => cls.includes(s.cls)), noPh = stuAll.filter(s => !PHOTOS[s.id]);
   const acls = U.cls && (U.cls === 'all' || cls.includes(U.cls)) ? U.cls : 'all';
-  const pick = acls === 'all' ? stuAll : stuAll.filter(s => s.cls === acls);
+  const exA = new Set(e.excl || []), pickAll = acls === 'all' ? stuAll : stuAll.filter(s => s.cls === acls), pick = pickAll.filter(s => !exA.has(s.id));
   return `
     ${R.list.length > 1 ? `<div class="chips" role="tablist">${R.list.map(x => `<button class="${x.id === e.id ? 'on' : ''}" data-ex-pick="${x.id}">${esc(x.name)} ${esc(bn(x.year))}</button>`).join('')}</div>` : ''}
     <div class="card" style="gap:10px">
@@ -4785,6 +4801,7 @@ function exView(){
       ${cls.length > 1 ? `<div class="chips" role="tablist"><button class="${acls === 'all' ? 'on' : ''}" data-ex-acls="all">সব শ্রেণি</button>${cls.map(c => `<button class="${acls === c ? 'on' : ''}" data-ex-acls="${c}">${CLASS_NAME[c]}</button>`).join('')}</div>` : ''}
       <div class="sumrow">${pill('প্রবেশপত্র ' + bn(pick.length) + 'টি', '#17663F', '#E3F4EA')}${pill('ছবি আছে ' + bn(pick.filter(s => PHOTOS[s.id]).length), '#1F4E8C', '#E6EFFA')}${pick.some(s => !PHOTOS[s.id]) ? pill('ছবি নেই ' + bn(pick.filter(s => !PHOTOS[s.id]).length), '#B42318', '#FDE8E6') : ''}</div>
       <div class="tabs2" style="grid-template-columns:1fr 1fr" role="tablist">${[[2,'প্রতি পাতায় ২টি (বড়)'],[4,'প্রতি পাতায় ৪টি (ছোট)']].map(([k, l]) => `<button role="tab" class="${(e.perPage || 2) === k ? 'on' : ''}" data-ex-pp="${k}">${l}</button>`).join('')}</div>
+      ${pickAll.length ? exclBox('ex', pickAll.slice().sort((a, b) => CLASSES.findIndex(c => c[0] === a.cls) - CLASSES.findIndex(c => c[0] === b.cls) || rollNum(a) - rollNum(b)), exA, 'data-ex-excl', 'বাদ দেওয়া শিক্ষার্থীর প্রবেশপত্র ছাপা হবে না।') : ''}
       <button class="btn big solid full" data-ex-admit ${pick.length ? '' : 'disabled'}>${ic('doc', 18)} ${bn(pick.length)}টি প্রবেশপত্র প্রিন্ট</button>
       ${noPh.length ? `<details class="exph"><summary>ছবি নেই এমন ${bn(noPh.length)} জন — চাপ দিয়ে ছবি যোগ করুন</summary><div class="list" style="margin-top:6px">${noPh.filter(s => acls === 'all' || s.cls === acls).map(s => `<button class="mem tap" data-stu="${s.id}">${avatar(s.id, s.name, '#D23F74', 34)}<span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(s.name)}</span><span class="t2">${PS_CLS[s.cls]} শ্রেণি · রোল ${esc(bn(s.roll || '–'))}</span></span></button>`).join('')}</div></details>` : ''}
       <p class="hint">ছবি নেওয়া হয় শিক্ষার্থীর প্রোফাইল থেকে। ছবি না থাকলে প্রবেশপত্রে ছবির ফাঁকা ঘর থাকবে, সেখানে ছবি আঠা দিয়ে লাগানো যাবে।</p></div>
@@ -4980,9 +4997,12 @@ function exClick(ds){
     if (ds.exPrint === 'pdf') toast('প্রিন্টের পর্দায় "Save as PDF / PDF হিসেবে সংরক্ষণ" বাছুন', 5000);
     return printDoc(`${e.name} রুটিন`, exRoutineDoc(e));
   }
+  if (ds.exExcl) { const all = activeStudents().filter(s => e.classes.includes(s.cls) && (!U.cls || U.cls === 'all' || s.cls === U.cls)).map(s => s.id);
+    if (ds.exExcl === '@all') e.excl = (e.excl || []).filter(id => !all.includes(id)); else if (ds.exExcl === '@none') e.excl = [...new Set([...(e.excl || []), ...all])]; else e.excl = exclToggle(e.excl, ds.exExcl, all);
+    UI.exclOpen = Object.assign(UI.exclOpen || {}, {ex:true}); save(); return softRender(); }
   if ('exAdmit' in ds) {
     const acls = U.cls && U.cls !== 'all' && e.classes.includes(U.cls) ? [U.cls] : e.classes;
-    const list = acls.flatMap(c => sortedStudents(c)); if (!list.length) return toast('এই শ্রেণিতে শিক্ষার্থী নেই');
+    const exA = new Set(e.excl || []), list = acls.flatMap(c => sortedStudents(c)).filter(s => !exA.has(s.id)); if (!list.length) return toast('প্রবেশপত্রের জন্য কোনো শিক্ষার্থী নেই');
     toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000);
     return printDoc('প্রবেশপত্র', exAdmitDoc(e, list));
   }
@@ -6492,6 +6512,9 @@ document.addEventListener('click', e => {
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
   if (ds.asRemark) { const rm = document.getElementById('asRemark'); if (rm) { rm.value = REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
   if ('asSave' in ds) return mkSaveNow();
+  if (ds.asExcl) { const A = UI.as, k = asExKey(A.year, A.term, A.cls); DB.asExcl = DB.asExcl || {};
+    DB.asExcl[k] = exclToggle(DB.asExcl[k], ds.asExcl, sortedStudents(A.cls).map(x => x.id)); if (!DB.asExcl[k].length) delete DB.asExcl[k];
+    UI.exclOpen = Object.assign(UI.exclOpen || {}, {as:true}); save(); return softRender(); }
   if (ds.asEmode) { DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
   if (ds.asStu) { UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
