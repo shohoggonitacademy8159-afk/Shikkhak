@@ -295,9 +295,11 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 #blockOv{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}.blkbox{background:#fff;border-radius:18px;padding:22px 18px;max-width:380px;width:100%;text-align:center}.admrow{background:#fff;border:1px solid #E3E8EF;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px}.admrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.admrow .t2{font-size:12.5px}.admrow .top>span{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
+.abbtn{flex:none;width:40px;min-height:34px;border:1.5px solid #E3C9C6;border-radius:9px;background:#fff;color:#9A3A32;font:inherit;font-size:11.5px;font-weight:700;padding:0;cursor:pointer}.abbtn.on{background:#B42318;border-color:#B42318;color:#fff}
+.mk.ab{background:#FDE8E6!important;border-color:#B42318!important;color:#B42318!important;font-weight:700;font-size:12.5px}
 .mk.miss{border:2px dashed #B42318!important;background:#FFF1F0!important}
 .mk.low{border-color:#E8A33D!important;background:#FFF4E0!important;color:#9A5B00}
-.sr{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 38px;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid #EDF2EF}.sr:first-child{border-top:0}
+.sr{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px 34px 40px;gap:5px;align-items:center;padding:8px 10px;border-top:1px solid #EDF2EF}.sr:first-child{border-top:0}.sr .mktot{width:auto;font-size:13.5px}
 .sr .nm{font-size:14px;font-weight:700;line-height:1.3}.sr .nm .t2{display:block;font-size:11.5px;font-weight:400}.sr .mk{width:100%}
 .stusum{flex-direction:row!important;justify-content:space-around;text-align:center;font-size:12.5px;padding:10px!important}.stusum b{display:block;font-size:18px;color:#1F3A8A}
 .mkgrid{overflow:auto;max-height:70vh;border:2px solid var(--bd,#CFD0F2);border-radius:14px;background:#fff;-webkit-overflow-scrolling:touch}
@@ -456,7 +458,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.16';
+const WEB_VERSION = '10.17';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2870,7 +2872,7 @@ const passMark = smax => Math.round(smax * 0.33);   // 70 → 23, 50 → 17
 const blankV = v => v === '' || v == null;
 function missingS(st, year, term){
   const out = [];
-  studentSubjects(st).forEach(([sid, name]) => { const mx = subjMax(st.cls, sid), m = markBox(year, term, st.cls, sid)[st.id]; if (!mx.s || !m) return;
+  studentSubjects(st).forEach(([sid, name]) => { const mx = subjMax(st.cls, sid), m = markBox(year, term, st.cls, sid)[st.id]; if (!mx.s || !m || m.ab) return;
     if (!blankV(m.c) && blankV(m.s)) out.push(name + ' — সামষ্টিক'); else if (blankV(m.c) && !blankV(m.s)) out.push(name + ' — ধারাবাহিক'); });
   return out;
 }
@@ -2879,6 +2881,7 @@ const missWarn = miss => miss.length ? `<div class="rtwarn" role="alert"><div>�
 function missMarkInputs(){
   let n = 0;
   document.querySelectorAll('input.mk[data-part="s"]').forEach(el => { const c = document.querySelector(`input.mk[data-part="c"][data-mk="${el.dataset.mk}"]${el.dataset.sj ? `[data-sj="${el.dataset.sj}"]` : ''}`); if (!c) return;
+    if (el.value === AB_TXT) { el.classList.remove('miss'); c.classList.remove('miss'); return; }
     const cv = toEn(c.value).trim() !== '', sv = toEn(el.value).trim() !== '';
     el.classList.toggle('miss', cv && !sv); c.classList.toggle('miss', sv && !cv); if (cv !== sv) n++; });
   return n;
@@ -2908,12 +2911,12 @@ function termResult(st, year, term){
   studentSubjects(st).forEach(([sid, name]) => {
     const m = markBox(year, term, st.cls, sid)[st.id];
     const mx = subjMax(st.cls, sid);
-    if (!m || (m.c === '' || m.c == null) && (m.s === '' || m.s == null)) { if (!RELIGION_SUBJ[sid] || st.religion === sid) rows.push({sid, name, mx, has:false}); return; }
-    const c = num(m.c), sm = num(m.s), tot = c + (mx.s ? sm : 0), full = mx.c + mx.s, pct = tot * 100 / full;
+    if (!m || (m.c === '' || m.c == null) && (m.s === '' || m.s == null) && !m.ab) { if (!RELIGION_SUBJ[sid] || st.religion === sid) rows.push({sid, name, mx, has:false}); return; }
+    const ab = !!m.ab, c = mx.s || !ab ? num(m.c) : 0, sm = ab ? 0 : num(m.s), tot = c + (mx.s ? sm : 0), full = mx.c + mx.s, pct = tot * 100 / full;
     /* pass/fail is decided on the summative part (33%: 23 of 70, 17 of 50); subjects with no summative part go by the total */
-    const pass = mx.s ? sm >= passMark(mx.s) : pct >= 33;   // a blank part counts as 0
+    const pass = !ab && (mx.s ? sm >= passMark(mx.s) : pct >= 33);   // a blank part counts as 0; absent = fail
     const grade = !pass ? 'F' : pct >= 33 ? gradeOf(pct) : 'D';
-    rows.push({sid, name, mx, has:true, c, s:sm, tot, full, pct, grade, gp: GP[grade], pass});
+    rows.push({sid, name, mx, has:true, c, s:sm, tot, full, pct, grade, gp: GP[grade], pass, ab});
   });
   const done = rows.filter(r => r.has);
   const tot = done.reduce((a, r) => a + r.tot, 0), full = done.reduce((a, r) => a + r.full, 0);
@@ -2985,8 +2988,14 @@ function marksEntry(){
   return tabs + (A.emode === 'stu' ? marksByStudent() : A.emode === 'grid' ? marksGrid() : marksBySubject());
 }
 const relSubjOf = (st, box) => st.religion && RELIGION_SUBJ[st.religion] ? st.religion : (Object.keys(RELIGION_SUBJ).find(r => (box(r)[st.id])) || 'islam');
-const lowS = (v, smax) => v !== '' && v != null && smax && num(v) < passMark(smax) ? ' low' : '';
-const mkInput = (st, sid, part, max, val, extra) => `<input class="mk${part === 's' ? lowS(val, max) : ''}" inputmode="decimal" enterkeyhint="next" data-mk="${st.id}" data-sj="${esc(sid)}" data-part="${part}" data-max="${max}" value="${esc(val != null ? bn(val) : '')}"${extra || ''}>`;
+const AB_TXT = 'অনু';
+const isAbRaw = raw => /^(অ.*|-+|a|ab|abs?ent)$/i.test(String(raw || '').trim());
+const absPart = mx => mx.s ? 's' : 'c';   // "absent" is shown in the exam (summative) box, or the only box
+const mkVal = (m, part, mx) => m && m.ab && part === absPart(mx) ? AB_TXT : (m || {})[part];
+const mkTotTxt = (m, mx) => !m ? '–' : m.ab ? AB_TXT : ((m.c ?? '') !== '' || (m.s ?? '') !== '') ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–';
+const abBtn = (st, sid, m) => `<button class="abbtn${m && m.ab ? ' on' : ''}" data-as-ab="${st.id}|${esc(sid)}" aria-pressed="${!!(m && m.ab)}" aria-label="${esc(st.name)} অনুপস্থিত">অনু.</button>`;
+const lowS = (v, smax) => v !== '' && v != null && v !== AB_TXT && smax && num(v) < passMark(smax) ? ' low' : '';
+const mkInput = (st, sid, part, max, val, extra) => `<input class="mk${part === 's' ? lowS(val, max) : ''}${val === AB_TXT ? ' ab' : ''}" inputmode="decimal" enterkeyhint="next" data-mk="${st.id}" data-sj="${esc(sid)}" data-part="${part}" data-max="${max}" value="${esc(val != null ? bn(val) : '')}"${extra || ''}>`;
 function stuSumHtml(st){
   const A = UI.as, r = termResult(st, A.year, A.term), n = r.rows.length;
   return `<span>মোট<b>${r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'}</b></span><span>গড়<b>${r.done.length ? bn(Math.round(r.pct * 10) / 10) + '%' : '–'}</b></span><span>জিপিএ<b>${r.done.length ? gpaTxt(r.gpa) : '–'}</b></span><span>বিষয়<b>${bn(r.done.length)}/${bn(n)}</b></span>`;
@@ -3004,10 +3013,11 @@ function marksByStudent(){
     <div class="card" style="padding:12px;flex-direction:row;align-items:center;gap:10px">${ph ? `<img src="${ph}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none">` : `<span class="rollb" style="width:46px;height:46px;font-size:18px">${st.roll ? esc(bn(st.roll)) : '–'}</span>`}
       <span class="grow"><b style="font-size:16px">${esc(st.name)}</b><span class="t2" style="display:block;font-size:12.5px">${CLASS_NAME[A.cls]} · রোল ${st.roll ? esc(bn(st.roll)) : '–'} · ${TERM_NAME[A.term]}</span></span></div>
     <div class="list">${subs.map(([sid, name]) => { const mx = subjMax(A.cls, sid), m = markBox(A.year, A.term, A.cls, sid)[st.id] || {}, has = (m.c ?? '') !== '' || (m.s ?? '') !== '';
+      const vc = mkVal(m, 'c', mx), vs = mkVal(m, 's', mx);
       return `<div class="sr"><span class="nm">${esc(name)}<span class="t2">${mx.s ? `ধারাবাহিক ${bn(mx.c)} + সামষ্টিক ${bn(mx.s)} · পাশ ${bn(passMark(mx.s))}` : `ধারাবাহিক ${bn(mx.c)}`}</span></span>
-        ${mkInput(st, sid, 'c', mx.c, m.c, ` aria-label="${esc(name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-tot="ms_${esc(sid)}"`)}
-        ${mx.s ? mkInput(st, sid, 's', mx.s, m.s, ` aria-label="${esc(name)} সামষ্টিক নম্বর" data-tot="ms_${esc(sid)}"`) : '<span></span>'}
-        <span class="mktot" id="ms_${esc(sid)}">${has ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–'}</span></div>`; }).join('')}</div>
+        ${mkInput(st, sid, 'c', mx.c, vc, ` aria-label="${esc(name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-tot="ms_${esc(sid)}"`)}
+        ${mx.s ? mkInput(st, sid, 's', mx.s, vs, ` aria-label="${esc(name)} সামষ্টিক নম্বর" data-tot="ms_${esc(sid)}"`) : '<span></span>'}
+        <span class="mktot" id="ms_${esc(sid)}">${mkTotTxt(markBox(A.year, A.term, A.cls, sid)[st.id], mx)}</span>${abBtn(st, sid, m)}</div>`; }).join('')}</div>
     <div class="card stusum" id="stuSum">${stuSumHtml(st)}</div>
     <button class="btn solid big full" data-as-save>✓ সংরক্ষণ করুন</button><p id="mkStat" class="t2" style="margin:-2px 0 0;font-size:13px;font-weight:600;color:#17663F;text-align:center">নম্বর লিখলেই নিজে থেকে সংরক্ষিত হয়</p>
     ${nav}
@@ -3023,11 +3033,11 @@ function marksGrid(){
   const rows = list.map(st => { const r = termResult(st, A.year, A.term);
     return `<tr><td class="nmc"><span class="rl">${st.roll ? esc(bn(st.roll)) : '–'}</span> ${esc(st.name)}</td>${cols.map(c => { const sid = c.sid === '@rel' ? relSubjOf(st, box) : c.sid, m = box(sid)[st.id] || {};
       const lab = ` aria-label="${esc(st.name)} ${esc(c.name)}" data-tot="gt_${st.id}"`;
-      return `<td>${mkInput(st, sid, 'c', c.mx.c, m.c, lab)}</td>${c.mx.s ? `<td>${mkInput(st, sid, 's', c.mx.s, m.s, lab)}</td>` : ''}`; }).join('')}<td class="gt" id="gt_${st.id}">${r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'}</td></tr>`; }).join('');
+      return `<td>${mkInput(st, sid, 'c', c.mx.c, mkVal(m, 'c', c.mx), lab)}</td>${c.mx.s ? `<td>${mkInput(st, sid, 's', c.mx.s, mkVal(m, 's', c.mx), lab)}</td>` : ''}`; }).join('')}<td class="gt" id="gt_${st.id}">${r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'}</td></tr>`; }).join('');
   return `
     <div class="mkgrid"><table><thead><tr><th class="nmc" rowspan="2">রোল · নাম</th>${h1}<th rowspan="2">মোট</th></tr><tr>${h2}</tr></thead><tbody>${rows}</tbody></table></div>
     <button class="btn solid big full" data-as-save>✓ সংরক্ষণ করুন</button><p id="mkStat" class="t2" style="margin:-2px 0 0;font-size:13px;font-weight:600;color:#17663F;text-align:center">নম্বর লিখলেই নিজে থেকে সংরক্ষিত হয়</p>
-    <p class="hint">পুরো শ্রেণির সব বিষয় একটি টেবিলে। টেবিল পাশে সরিয়ে বাকি বিষয় দেখুন; নামের কলাম স্থির থাকে। ধা. = ধারাবাহিক, সা. = সামষ্টিক। ধর্মের ঘরে শিক্ষার্থীর প্রোফাইলে দেওয়া ধর্ম অনুযায়ী নম্বর যায় (না দিলে ইসলাম)। কম্পিউটারে (ওয়েব সংস্করণে) সবচেয়ে সুবিধাজনক।</p>`;
+    <p class="hint">পুরো শ্রেণির সব বিষয় একটি টেবিলে। টেবিল পাশে সরিয়ে বাকি বিষয় দেখুন; নামের কলাম স্থির থাকে। ধা. = ধারাবাহিক, সা. = সামষ্টিক। অনুপস্থিত হলে সামষ্টিকের ঘরে "-" (ড্যাশ) লিখুন — "অনু" দেখাবে, ফেল ধরা হবে। ধর্মের ঘরে শিক্ষার্থীর প্রোফাইলে দেওয়া ধর্ম অনুযায়ী নম্বর যায় (না দিলে ইসলাম)। কম্পিউটারে (ওয়েব সংস্করণে) সবচেয়ে সুবিধাজনক।</p>`;
 }
 function marksBySubject(){
   const A = UI.as, subs = assessSubjectsFor(A.cls), list = sortedStudents(A.cls);
@@ -3047,12 +3057,12 @@ function marksBySubject(){
       <span class="t2" style="font-size:13px">${mx.s ? `ধারাবাহিক ${bn(mx.c)} + সামষ্টিক ${bn(mx.s)} = মোট ১০০ · পাশ: সামষ্টিকে ${bn(passMark(mx.s))}` : 'শুধু ধারাবাহিক মূল্যায়ন, পূর্ণমান ১০০'}। লিখলেই সংরক্ষিত হয়।</span>
     </div>
     ${rows.length ? `<div class="list">
-      <div class="mkhead"><span style="width:40px">রোল</span><span class="grow">নাম</span><span style="width:54px;text-align:center">${mx.s ? 'ধারা.' : 'নম্বর'}<br>${bn(mx.c)}</span>${mx.s ? `<span style="width:54px;text-align:center">সামষ্টিক<br>${bn(mx.s)}</span>` : ''}<span style="width:42px;text-align:right">মোট</span></div>
-      ${rows.map(st => { const m = box[st.id] || {}; const t = num(m.c) + (mx.s ? num(m.s) : 0); const has = (m.c ?? '') !== '' || (m.s ?? '') !== '';
+      <div class="mkhead"><span style="width:40px">রোল</span><span class="grow">নাম</span><span style="width:54px;text-align:center">${mx.s ? 'ধারা.' : 'নম্বর'}<br>${bn(mx.c)}</span>${mx.s ? `<span style="width:54px;text-align:center">সামষ্টিক<br>${bn(mx.s)}</span>` : ''}<span style="width:42px;text-align:right">মোট</span><span style="width:40px;text-align:center;font-size:11px">অনু-<br>পস্থিত</span></div>
+      ${rows.map(st => { const m = box[st.id] || {}, vc = mkVal(m, 'c', mx), vs = mkVal(m, 's', mx);
         return `<div class="mkrow"><span class="rollb">${st.roll ? esc(bn(st.roll)) : '–'}</span><span class="grow t1" style="font-weight:600;font-size:14px">${esc(st.name)}</span>
-          <input class="mk" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-mk="${st.id}" data-part="c" data-max="${mx.c}" value="${esc(m.c != null ? bn(m.c) : '')}">
-          ${mx.s ? `<input class="mk${lowS(m.s, mx.s)}" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} সামষ্টিক নম্বর" data-mk="${st.id}" data-part="s" data-max="${mx.s}" value="${esc(m.s != null ? bn(m.s) : '')}">` : ''}
-          <span class="mktot" id="mt_${st.id}">${has ? bn(Math.round(t * 10) / 10) : '–'}</span></div>`; }).join('')}
+          <input class="mk${vc === AB_TXT ? ' ab' : ''}" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} ${mx.s ? 'ধারাবাহিক' : ''} নম্বর" data-mk="${st.id}" data-part="c" data-max="${mx.c}" value="${esc(vc != null ? bn(vc) : '')}">
+          ${mx.s ? `<input class="mk${lowS(vs, mx.s)}${vs === AB_TXT ? ' ab' : ''}" inputmode="decimal" enterkeyhint="next" aria-label="${esc(st.name)} সামষ্টিক নম্বর" data-mk="${st.id}" data-part="s" data-max="${mx.s}" value="${esc(vs != null ? bn(vs) : '')}">` : ''}
+          <span class="mktot" id="mt_${st.id}">${mkTotTxt(box[st.id], mx)}</span>${abBtn(st, A.subj, m)}</div>`; }).join('')}
     </div>` : '<div class="card empty"><p class="t2" style="font-size:14px">এই বিষয়ের জন্য কোনো শিক্ষার্থী নেই। ধর্ম শিক্ষার ক্ষেত্রে শিক্ষার্থীর প্রোফাইলে ধর্ম ঠিক আছে কিনা দেখুন।</p></div>'}
     ${rows.length ? `<button class="btn solid big full" data-as-save>✓ সংরক্ষণ করুন</button><p id="mkStat" class="t2" style="margin:-2px 0 0;font-size:13px;font-weight:600;color:#17663F;text-align:center">নম্বর লিখলেই নিজে থেকে সংরক্ষিত হয়</p>${nav(1)}` : ''}
     <p class="hint">পূর্ণমানের বেশি নম্বর লিখলে ঘর লাল হবে এবং সংরক্ষিত হবে না। কিবোর্ডের পরের (→) বোতাম চাপলে পরের ঘরে যাবে; শেষ ঘরের পর পরের বিষয় খুলবে। উপরে-নিচের তীর বোতামেও আগের/পরের বিষয়ে যাওয়া যায়।</p>`;
@@ -3143,7 +3153,7 @@ function reportInner(st, year, term){
       ${PHOTOS[st.id] ? `<img class="ph" src="${PHOTOS[st.id]}" alt="">` : ''}</div>
     <table class="m"><thead><tr><th class="l">বিষয়</th><th>ধারাবাহিক</th><th>সামষ্টিক</th><th>মোট</th><th>গ্রেড</th><th>গ্রেড পয়েন্ট</th></tr></thead><tbody>
       ${r.rows.map(x => x.has
-        ? `<tr><td class="l">${esc(x.name)}</td><td>${f1(x.c)}/${bn(x.mx.c)}</td><td>${x.mx.s ? `${f1(x.s)}/${bn(x.mx.s)}` : '—'}</td><td>${f1(x.tot)}/${bn(x.full)}</td><td class="${x.grade==='F'?'f':''}">${x.grade}</td><td>${bn(x.gp.toFixed(2))}</td></tr>`
+        ? `<tr><td class="l">${esc(x.name)}</td><td${x.ab && !x.mx.s ? ' class="f"' : ''}>${x.ab && !x.mx.s ? 'অনুপস্থিত' : `${f1(x.c)}/${bn(x.mx.c)}`}</td><td${x.ab ? ' class="f"' : ''}>${x.mx.s ? (x.ab ? 'অনুপস্থিত' : `${f1(x.s)}/${bn(x.mx.s)}`) : '—'}</td><td>${f1(x.tot)}/${bn(x.full)}</td><td class="${x.grade==='F'?'f':''}">${x.grade}</td><td>${bn(x.gp.toFixed(2))}</td></tr>`
         : `<tr><td class="l">${esc(x.name)}</td><td colspan="5" style="color:#777">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
     </tbody></table>
     <div class="sum"><span>মোট প্রাপ্ত নম্বর: <b>${f1(r.tot)}/${bn(r.full)}</b></span><span>শতকরা: <b>${bn(Math.round(r.pct))}%</b></span><span>গ্রেড: <b>${r.grade || '–'}</b></span><span>জিপিএ: <b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></span>${me ? `<span>মেধাক্রম: <b>${ordBn(me.pos)}</b> (${bn(ranked.length)} জনের মধ্যে)</span>` : ''}${att.pct !== null ? `<span>উপস্থিতি (${bn(year)}): <b>${bn(att.pct)}%</b> (${bn(att.p)} দিন)</span>` : ''}</div>
@@ -3207,7 +3217,7 @@ function reportText(st, year, term){
   const r = termResult(st, year, term), {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '';
   return `${DB.teacher.school}\nঅগ্রগতি প্রতিবেদন — ${tName(term)}, ${bn(year)}\n${st.name}, ${CLASS_NAME[st.cls]||''}, রোল ${st.roll ? bn(st.roll) : '–'}\n\n` +
-    r.done.map(x => `${x.name}: ${bn(Math.round(x.tot*10)/10)} (${x.grade})`).join('\n') +
+    r.done.map(x => `${x.name}: ${x.ab ? 'অনুপস্থিত' : bn(Math.round(x.tot*10)/10)} (${x.grade})`).join('\n') +
     `\n\nমোট: ${bn(Math.round(r.tot*10)/10)}/${bn(r.full)} (${bn(Math.round(r.pct))}%), গ্রেড ${r.grade || '–'}, জিপিএ ${gpaTxt(r.gpa)}${me ? `, মেধাক্রম ${ordBn(me.pos)}` : ''}` + (remark ? `\nমন্তব্য: ${remark}` : '');
 }
 function sheetDoc(cls, year, term){
@@ -3222,7 +3232,7 @@ function sheetDoc(cls, year, term){
   <style>@page{size:A4 landscape;margin:10mm}html,body{margin:0}${REPORT_CSS}.rep{border:0;padding:0}.rep table.m th,.rep table.m td{padding:3px 4px;font-size:12px}</style></head><body><div class="rep">
   ${repHead(`ফলাফল শিট — ${CLASS_NAME[cls]}, ${tName(term)}, শিক্ষাবর্ষ ${bn(year)}`)}
   <table class="m"><thead><tr><th>রোল</th><th class="l">নাম</th>${subs.map(([, n]) => `<th>${esc(n)}</th>`).join('')}<th>মোট</th><th>%</th><th>গ্রেড</th><th>জিপিএ</th><th>মেধাক্রম</th></tr></thead><tbody>
-  ${list.map(({st, r}) => `<tr><td>${st.roll ? esc(bn(st.roll)) : '–'}</td><td class="l">${esc(st.name)}</td>${subs.map(([sid]) => { const x = sid === '__rel' ? r.rows.find(y => RELIGION_SUBJ[y.sid] && y.has) : r.rows.find(y => y.sid === sid); return `<td class="${x && x.has && x.grade==='F' ? 'f' : ''}">${x && x.has ? f1(x.tot) : '—'}</td>`; }).join('')}
+  ${list.map(({st, r}) => `<tr><td>${st.roll ? esc(bn(st.roll)) : '–'}</td><td class="l">${esc(st.name)}</td>${subs.map(([sid]) => { const x = sid === '__rel' ? r.rows.find(y => RELIGION_SUBJ[y.sid] && y.has) : r.rows.find(y => y.sid === sid); return `<td class="${x && x.has && x.grade==='F' ? 'f' : ''}">${x && x.ab ? 'অনু.' : x && x.has ? f1(x.tot) : '—'}</td>`; }).join('')}
     <td><b>${r.done.length ? f1(r.tot) : '—'}</b></td><td>${r.done.length ? bn(Math.round(r.pct)) : '—'}</td><td>${r.grade || '—'}</td><td>${r.done.length ? gpaTxt(r.gpa) : '—'}</td><td>${posOf.has(st.id) ? bn(posOf.get(st.id)) : '—'}</td></tr>`).join('')}
   </tbody></table>
   <div class="sg"><div>শ্রেণি শিক্ষক</div><div>প্রধান শিক্ষক</div></div></div></body></html>`;
@@ -3234,21 +3244,37 @@ function sheetText(cls, year, term){
 }
 function onMarkInput(el){
   const A = UI.as, max = num(el.dataset.max), raw = toEn(el.value).trim();
+  if (isAbRaw(raw)) return setAbsent(el.dataset.mk, el.dataset.sj || A.subj, true, el);
   const v = raw === '' ? '' : parseFloat(raw);
   if (raw !== '' && (!isFinite(v) || v < 0 || v > max)) { el.classList.add('bad'); mkStatus(`⚠ পূর্ণমান ${bn(max)}-এর বেশি বা ভুল নম্বর — লাল ঘরটি সংরক্ষিত হয়নি`, true); return; }
   el.classList.remove('bad');
   if (el.dataset.part === 's') el.classList.toggle('low', v !== '' && v < passMark(max));
   const sj = el.dataset.sj || A.subj, box = markBox(A.year, A.term, A.cls, sj, true), id = el.dataset.mk;
   const m = box[id] || {}; m[el.dataset.part] = v; box[id] = m;
-  if ((m.c === '' || m.c == null) && (m.s === '' || m.s == null)) delete box[id];
+  if (m.ab && el.dataset.part === absPart(subjMax(A.cls, sj))) { delete m.ab; el.classList.remove('ab'); const b = abBtnFor(id, sj); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }
+  if ((m.c === '' || m.c == null) && (m.s === '' || m.s == null) && !m.ab) delete box[id];
   save();
   const mx = subjMax(A.cls, sj), t = document.getElementById(el.dataset.tot || 'mt_' + id), st = DB.students.find(x => x.id === id);
   if (t && /^gt_/.test(t.id)) { const r = st && termResult(st, A.year, A.term); t.textContent = r && r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'; }
-  else if (t) t.textContent = box[id] ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–';
+  else if (t) t.textContent = mkTotTxt(box[id], mx);
   const ss = document.getElementById('stuSum'); if (ss && st) ss.innerHTML = stuSumHtml(st);
   const nm = missMarkInputs();
   if (nm && !document.querySelector('input.mk.bad')) mkStatus(`✓ সংরক্ষিত — ${bn(nm)}টি ফাঁকা ঘর ০ ধরা হয়েছে: ${missWhere()}`, true);
   else if (!document.querySelector('input.mk.bad')) mkStatus('✓ সংরক্ষিত হয়েছে — ' + new Date().toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit', second:'2-digit'}));
+}
+function abBtnFor(id, sj){ return document.querySelector(`[data-as-ab="${id}|${sj}"]`); }
+/* mark / unmark a student absent in a subject: counted as fail; the exam box shows "অনু" */
+function setAbsent(id, sj, on, el){
+  const A = UI.as, mx = subjMax(A.cls, sj), box = markBox(A.year, A.term, A.cls, sj, true), m = box[id] || {};
+  if (on) { m.ab = true; m[absPart(mx)] = ''; box[id] = m; } else { delete m.ab; if (blankV(m.c) && blankV(m.s)) delete box[id]; else box[id] = m; }
+  save();
+  const inp = el || document.querySelector(`input.mk[data-mk="${id}"][data-part="${absPart(mx)}"]${document.querySelector('input.mk[data-sj]') ? `[data-sj="${sj}"]` : ''}`);
+  if (inp) { inp.value = on ? AB_TXT : ''; inp.classList.toggle('ab', on); inp.classList.remove('bad', 'low', 'miss'); }
+  const b = abBtnFor(id, sj); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  const st = DB.students.find(x => x.id === id), t = document.getElementById(inp && inp.dataset.tot || 'mt_' + id);
+  if (t && /^gt_/.test(t.id)) { const r = st && termResult(st, A.year, A.term); t.textContent = r && r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'; } else if (t) t.textContent = mkTotTxt(box[id], mx);
+  const ss = document.getElementById('stuSum'); if (ss && st) ss.innerHTML = stuSumHtml(st);
+  missMarkInputs(); mkStatus(on ? `${st ? st.name : ''} — অনুপস্থিত চিহ্নিত (ফেল ধরা হবে)` : `${st ? st.name : ''} — অনুপস্থিত তুলে নেওয়া হয়েছে`, on);
 }
 function mkStatus(txt, bad){ const e = document.getElementById('mkStat'); if (!e) return; e.textContent = txt; e.style.color = bad ? '#B42318' : '#17663F'; }
 function mkSaveNow(){
@@ -6547,6 +6573,7 @@ document.addEventListener('click', e => {
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
   if (ds.asRemark) { const rm = document.getElementById('asRemark'); if (rm) { rm.value = REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
   if ('asSave' in ds) return mkSaveNow();
+  if (ds.asAb) { const [id, sj] = ds.asAb.split('|'), m = markBox(UI.as.year, UI.as.term, UI.as.cls, sj)[id]; return setAbsent(id, sj, !(m && m.ab)); }
   if (ds.asExcl) { const A = UI.as, k = asExKey(A.year, A.term, A.cls); DB.asExcl = DB.asExcl || {};
     DB.asExcl[k] = exclToggle(DB.asExcl[k], ds.asExcl, sortedStudents(A.cls).map(x => x.id)); if (!DB.asExcl[k].length) delete DB.asExcl[k];
     UI.exclOpen = Object.assign(UI.exclOpen || {}, {as:true}); save(); return softRender(); }
