@@ -458,7 +458,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.17';
+const WEB_VERSION = '10.18';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2955,18 +2955,30 @@ function yearAttendance(st, year){
   return {p, a, pct: (p + a) ? Math.round(p * 100 / (p + a)) : null};
 }
 
+const AS_KEY = 'shikkhok_as_v1';
+function asRemember(){ const A = UI.as; try { localStorage.setItem(AS_KEY, JSON.stringify({year:A.year, term:A.t3Saved || A.term, cls:A.cls, subj:A.subj})); } catch(e) {} }
+(function asRestore(){ try { const o = JSON.parse(localStorage.getItem(AS_KEY) || 'null'); if (o) ['year','term','cls','subj'].forEach(k => { if (o[k]) UI.as[k] = o[k]; }); } catch(e) {} })();
+/* marks of this class in the other assessments of the year — shown when the chosen one is still empty */
+function asOtherTerms(){
+  const A = UI.as, M = ((DB.marks[A.year] || {})), cnt = t => { const c = (M[t] || {})[A.cls] || {}; return Object.values(c).reduce((n, b) => n + Object.keys(b || {}).length, 0); };
+  if (cnt(A.term)) return '';
+  const o = TERMS.filter(([t]) => t !== A.term && cnt(t));
+  return o.length ? `<div class="rtwarn" style="background:#FFF6E5;border-color:#F0C36B;color:#7A4A00"><div>ℹ️ <b>${TERM_NAME[A.term]}</b>-এ ${CLASS_NAME[A.cls]}-এর এখনো কোনো নম্বর নেই। আগে দেওয়া নম্বর আছে: ${o.map(([t, n]) => `<button class="btn" style="min-height:34px;padding:0 10px;margin:4px 4px 0 0" data-as-goterm="${t}">${n} দেখুন</button>`).join('')}</div></div>` : '';
+}
 function assessment(){
   const A = UI.as;
   const head = innerHeader('মূল্যায়ন ও অগ্রগতি','tools','#4F46E5');
   const cl = classesWithStudents();
   if (!cl.length) return head + `<div class="card empty"><span class="ib" style="background:#D23F74">${S(P.profile)}</span><p class="t2" style="font-size:14px;line-height:1.6">নম্বর দিতে আগে শিক্ষার্থী তালিকায় নাম যোগ করুন।</p><button class="btn solid" data-go="students">শিক্ষার্থী তালিকা খুলুন</button></div>`;
   if (!A.cls || !cl.some(([k]) => k === A.cls)) A.cls = cl[0][0];
+  /* "শুধু তৃতীয় প্রান্তিক" shows the 3rd term on the result side only; entering marks goes back to the term the teacher chose */
+  if (A.view === 'entry' && A.t3Saved) { A.term = A.t3Saved; delete A.t3Saved; }
+  if (A.view !== 'entry' && only3() && A.term !== 't3') { A.t3Saved = A.term; A.term = 't3'; }
+  asRemember();
   const st = A.sid && DB.students.find(x => x.id === A.sid);
-  if (A.view === 'report' && st && only3()) A.term = 't3';
   if (A.view === 'report' && st) return head + `<div class="sec" style="padding-top:16px">${reportCardView(st)}</div>`;
   const years = [...new Set([String(new Date().getFullYear()), ...Object.keys(DB.marks)])].sort().reverse();
   const o3 = A.view !== 'entry' && only3();
-  if (o3) A.term = 't3';
   const top = `
     <div class="tabs2" role="tablist"><button role="tab" class="${A.view==='entry'?'on':''}" data-as-view="entry">নম্বর প্রদান</button><button role="tab" class="${A.view!=='entry'?'on':''}" data-as-view="sheet">ফলাফল ও রিপোর্ট</button></div>
     ${A.view !== 'entry' ? `<div class="tabs2" role="tablist" aria-label="ফলাফলের ধরন"><button role="tab" class="${!o3?'on':''}" data-as-mode="all">প্রান্তিক অনুযায়ী</button><button role="tab" class="${o3?'on':''}" data-as-mode="t3">শুধু তৃতীয় প্রান্তিক</button></div>` : ''}
@@ -2983,9 +2995,10 @@ function assessment(){
 const EMODES = [['subj','বিষয়ভিত্তিক'],['stu','শিক্ষার্থীভিত্তিক'],['grid','সব একসাথে']];
 function marksEntry(){
   const A = UI.as; A.emode = DB.asEMode || 'subj';
+  const other = asOtherTerms();
   const tabs = `<div class="tabs2" role="tablist" aria-label="নম্বর দেওয়ার ধরন" style="grid-template-columns:repeat(3,minmax(0,1fr))">${EMODES.map(([k, l]) => `<button role="tab" class="${A.emode === k ? 'on' : ''}" data-as-emode="${k}">${l}</button>`).join('')}</div>`;
   if (!sortedStudents(A.cls).length) return tabs + '<div class="card empty"><p class="t2" style="font-size:14px">এই শ্রেণিতে কোনো শিক্ষার্থী নেই।</p></div>';
-  return tabs + (A.emode === 'stu' ? marksByStudent() : A.emode === 'grid' ? marksGrid() : marksBySubject());
+  return tabs + other + (A.emode === 'stu' ? marksByStudent() : A.emode === 'grid' ? marksGrid() : marksBySubject());
 }
 const relSubjOf = (st, box) => st.religion && RELIGION_SUBJ[st.religion] ? st.religion : (Object.keys(RELIGION_SUBJ).find(r => (box(r)[st.id])) || 'islam');
 const AB_TXT = 'অনু';
@@ -6564,7 +6577,8 @@ document.addEventListener('click', e => {
     return confirmSheet('সদস্য মুছবেন?', 'এই সদস্যের তথ্য কমিটি থেকে মুছে যাবে।', 'মুছুন', () => { DB.committees[k] = DB.committees[k].filter(x => x.id !== id); if (save()) toast('সদস্য মুছে ফেলা হয়েছে'); }); }
   // assessment
   if (ds.asView) { UI.as.view = ds.asView; UI.as.sid = null; return render(); }
-  if (ds.asMode) { DB.asOnly3 = ds.asMode === 't3'; if (DB.asOnly3) UI.as.term = 't3'; save(); return render(); }
+  if (ds.asMode) { DB.asOnly3 = ds.asMode === 't3'; if (!DB.asOnly3 && UI.as.t3Saved) { UI.as.term = UI.as.t3Saved; delete UI.as.t3Saved; } save(); return render(); }
+  if (ds.asGoterm) { UI.as.term = ds.asGoterm; delete UI.as.t3Saved; return render(); }
   if (ds.asClass) { UI.as.cls = ds.asClass; return render(); }
   if (ds.asSubj) { missNotify(); UI.as.subj = ds.asSubj; render(); if ('asNav' in ds) { const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); }
     const c = document.querySelector('.chips [data-as-subj].on'); if (c && c.scrollIntoView) c.scrollIntoView({block:'nearest', inline:'center'}); return; }
