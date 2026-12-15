@@ -295,6 +295,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .tgchk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}.tgchk.on{border-color:#1E7F4F;background:#EEF8F2}.tgchk .grow{display:flex;flex-direction:column;gap:2px}.tgchk b{font-size:14.5px}
 .splist{display:grid;gap:8px}.sprow{display:grid;grid-template-columns:1fr 70px 70px 34px;gap:6px;align-items:center}.sprow label{display:flex;flex-direction:column;align-items:center}.sprow small{font-size:11px;color:var(--mute)}.sprow input{width:100%;text-align:center}.sprow>input{text-align:left}
 #blockOv{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.92);display:flex;align-items:center;justify-content:center;padding:20px}.blkbox{background:#fff;border-radius:18px;padding:22px 18px;max-width:380px;width:100%;text-align:center}.admrow{background:#fff;border:1px solid #E3E8EF;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px}.admrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.admrow .t2{font-size:12.5px}.admrow .top>span{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
+.mk.miss{border:2px dashed #B42318!important;background:#FFF1F0!important}
 .mk.low{border-color:#E8A33D!important;background:#FFF4E0!important;color:#9A5B00}
 .sr{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 38px;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid #EDF2EF}.sr:first-child{border-top:0}
 .sr .nm{font-size:14px;font-weight:700;line-height:1.3}.sr .nm .t2{display:block;font-size:11.5px;font-weight:400}.sr .mk{width:100%}
@@ -455,7 +456,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.14';
+const WEB_VERSION = '10.15';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2865,6 +2866,20 @@ function subjMax(cls, sid){
   return {c:30, s:70};
 }
 const passMark = smax => Math.round(smax * 0.33);   // 70 → 23, 50 → 17
+/* a subject with a summative part must have a summative mark (at least 0) once its continuous mark is in */
+const blankV = v => v === '' || v == null;
+function missingS(st, year, term){
+  return studentSubjects(st).filter(([sid]) => { const mx = subjMax(st.cls, sid), m = markBox(year, term, st.cls, sid)[st.id]; return mx.s && m && !blankV(m.c) && blankV(m.s); }).map(x => x[1]);
+}
+function missingClass(cls, year, term){ const ex = asExcl(year, term, cls); return sortedStudents(cls).filter(st => !ex.has(st.id)).map(st => ({st, subs: missingS(st, year, term)})).filter(x => x.subs.length); }
+const missWarn = miss => miss.length ? `<div class="rtwarn" role="alert"><div>⚠️ <b>সামষ্টিক নম্বর দেওয়া হয়নি</b> — ${bn(miss.length)} জনের: ${miss.slice(0, 6).map(x => `${esc(x.st.name)} (${x.subs.map(esc).join(', ')})`).join('; ')}${miss.length > 6 ? ' …' : ''}। ধারাবাহিক দিলে সামষ্টিকে অন্তত ০ দিতে হবে, নইলে পাশ-ফেল ঠিকভাবে হবে না।</div></div>` : '';
+function missMarkInputs(){
+  let n = 0;
+  document.querySelectorAll('input.mk[data-part="s"]').forEach(el => { const c = document.querySelector(`input.mk[data-part="c"][data-mk="${el.dataset.mk}"]${el.dataset.sj ? `[data-sj="${el.dataset.sj}"]` : ''}`);
+    const miss = !!c && toEn(c.value).trim() !== '' && toEn(el.value).trim() === ''; el.classList.toggle('miss', miss); if (miss) n++; });
+  return n;
+}
+function missNotify(){ const n = missMarkInputs(); if (n) toast(`⚠ ${bn(n)}টি ঘরে সামষ্টিক নম্বর দেওয়া হয়নি — অন্তত ০ দিন`, 4500); return n; }
 const ordBn = n => bn(n) + ({1:'ম',2:'য়',3:'য়',4:'র্থ',5:'ম',6:'ষ্ঠ',7:'ম',8:'ম',9:'ম',10:'ম'}[n] || 'তম');
 function gradeOf(p){
   return p >= 80 ? 'A+' : p >= 70 ? 'A' : p >= 60 ? 'A-' : p >= 50 ? 'B' : p >= 40 ? 'C' : p >= 33 ? 'D' : 'F';
@@ -3051,6 +3066,7 @@ function resultSheet(){
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
     <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
+    ${missWarn(missingClass(A.cls, A.year, A.term))}
     ${exHtml}
     <p class="hint">শিক্ষার্থীর নামে চাপলে তার অগ্রগতি রিপোর্ট কার্ড খুলবে।</p>
     <div class="list">${list.map(({st, r}) => `<button class="mem tap" data-as-report="${st.id}">
@@ -3143,6 +3159,7 @@ function reportCardView(st){
       ${field('asRemark','শিক্ষকের মন্তব্য', ta('asRemark', remark, 2, 'maxlength="200" placeholder="মন্তব্য লিখুন বা নিচ থেকে বেছে নিন"'))}
       <div class="chips" style="flex-wrap:wrap">${REMARKS.map((x, i) => `<button data-as-remark="${i}" style="font-weight:500;font-size:13px">${x}</button>`).join('')}</div>
     </div>
+    ${missWarn(missingS(st, A.year, A.term).length ? [{st, subs:missingS(st, A.year, A.term)}] : [])}
     <div class="certwrap"><style>${REPORT_CSS}.certwrap .rep{padding:14px 12px;font-size:12.5px}</style><div id="repPreview">${reportInner(st, A.year, A.term)}</div></div>
     <button class="btn solid big full" data-as-print>${ic('doc',20)} রিপোর্ট কার্ড প্রিন্ট / PDF</button>
     <button class="btn big full" data-as-copy>${ic('copy',20)} লেখা কপি করুন (অভিভাবককে পাঠাতে)</button>`;
@@ -3222,7 +3239,9 @@ function onMarkInput(el){
   if (t && /^gt_/.test(t.id)) { const r = st && termResult(st, A.year, A.term); t.textContent = r && r.done.length ? bn(Math.round(r.tot * 10) / 10) : '–'; }
   else if (t) t.textContent = box[id] ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–';
   const ss = document.getElementById('stuSum'); if (ss && st) ss.innerHTML = stuSumHtml(st);
-  if (!document.querySelector('input.mk.bad')) mkStatus('✓ সংরক্ষিত হয়েছে — ' + new Date().toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit', second:'2-digit'}));
+  const nm = missMarkInputs();
+  if (nm && !document.querySelector('input.mk.bad')) mkStatus(`✓ সংরক্ষিত — তবে ${bn(nm)}টি সামষ্টিক ঘর ফাঁকা, অন্তত ০ দিন`, true);
+  else if (!document.querySelector('input.mk.bad')) mkStatus('✓ সংরক্ষিত হয়েছে — ' + new Date().toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit', second:'2-digit'}));
 }
 function mkStatus(txt, bad){ const e = document.getElementById('mkStat'); if (!e) return; e.textContent = txt; e.style.color = bad ? '#B42318' : '#17663F'; }
 function mkSaveNow(){
@@ -3233,6 +3252,8 @@ function mkSaveNow(){
   const A = UI.as, ids = new Set(); assessSubjectsFor(A.cls).forEach(([sid]) => { if (A.emode === 'subj' && sid !== A.subj) return; Object.keys(markBox(A.year, A.term, A.cls, sid)).forEach(k => ids.add(k)); });
   if (A.emode === 'stu') { const st = DB.students.find(x => x.id === A.esid), r = st && termResult(st, A.year, A.term); mkStatus(`✓ সংরক্ষিত হয়েছে — ${bn(r ? r.done.length : 0)}টি বিষয়ের নম্বর`); return toast(`${st ? st.name : ''}: ${bn(r ? r.done.length : 0)}টি বিষয়ের নম্বর সংরক্ষিত হয়েছে${cloudOn() ? ' (অনলাইনেও যাচ্ছে)' : ''}`); }
   const n = ids.size;
+  const nm = missMarkInputs();
+  if (nm && !bad) { const f = document.querySelector('input.mk.miss'); if (f) f.focus(); mkStatus(`⚠ সংরক্ষিত হয়েছে, কিন্তু ${bn(nm)}টি সামষ্টিক ঘর ফাঁকা — অন্তত ০ দিন`, true); return toast(`⚠ ${bn(nm)}টি ঘরে সামষ্টিক নম্বর নেই — অন্তত ০ দিন`, 5000); }
   if (bad) { mkStatus(`⚠ ${bn(bad)}টি লাল ঘর সংরক্ষিত হয়নি — পূর্ণমানের মধ্যে নম্বর লিখুন`, true); return toast(`${bn(bad)}টি ঘরে ভুল নম্বর — ঠিক করে আবার সংরক্ষণ করুন`); }
   mkStatus(`✓ সংরক্ষিত হয়েছে — ${bn(n)} জনের নম্বর`); toast(`${TERM_NAME[A.term]}: ${bn(n)} জনের নম্বর সংরক্ষিত হয়েছে${cloudOn() ? ' (অনলাইনেও যাচ্ছে)' : ''}`);
 }
@@ -6361,6 +6382,7 @@ function bindView(r){
     if (t) t.addEventListener('change', () => { UI.as.term = t.value; render(); });
     const sv = document.getElementById('asStu'); if (sv) sv.addEventListener('change', () => { UI.as.esid = sv.value; render(); });
     document.querySelectorAll('[data-mk]').forEach(el => el.addEventListener('input', () => onMarkInput(el)));
+    missMarkInputs();
     const mks = [...document.querySelectorAll('input.mk')];
     mks.forEach((el, i) => el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== 'Tab' || e.shiftKey) return;
@@ -6511,7 +6533,7 @@ document.addEventListener('click', e => {
   if (ds.asView) { UI.as.view = ds.asView; UI.as.sid = null; return render(); }
   if (ds.asMode) { DB.asOnly3 = ds.asMode === 't3'; if (DB.asOnly3) UI.as.term = 't3'; save(); return render(); }
   if (ds.asClass) { UI.as.cls = ds.asClass; return render(); }
-  if (ds.asSubj) { UI.as.subj = ds.asSubj; render(); if ('asNav' in ds) { const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); }
+  if (ds.asSubj) { missNotify(); UI.as.subj = ds.asSubj; render(); if ('asNav' in ds) { const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); }
     const c = document.querySelector('.chips [data-as-subj].on'); if (c && c.scrollIntoView) c.scrollIntoView({block:'nearest', inline:'center'}); return; }
   if (ds.asTerm) { UI.as.term = ds.asTerm; return render(); }
   if (ds.asReport) { UI.as.sid = ds.asReport; UI.as.view = 'report'; window.scrollTo(0,0); return render(); }
@@ -6521,12 +6543,12 @@ document.addEventListener('click', e => {
   if (ds.asExcl) { const A = UI.as, k = asExKey(A.year, A.term, A.cls); DB.asExcl = DB.asExcl || {};
     DB.asExcl[k] = exclToggle(DB.asExcl[k], ds.asExcl, sortedStudents(A.cls).map(x => x.id)); if (!DB.asExcl[k].length) delete DB.asExcl[k];
     UI.exclOpen = Object.assign(UI.exclOpen || {}, {as:true}); save(); return softRender(); }
-  if (ds.asEmode) { DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
-  if (ds.asStu) { UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
+  if (ds.asEmode) { missNotify(); DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
+  if (ds.asStu) { missNotify(); UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
-  if ('asPrintAll' in ds) { const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
+  if ('asPrintAll' in ds) { const mc = missingClass(UI.as.cls, UI.as.year, UI.as.term); if (mc.length) toast(`⚠ ${bn(mc.length)} জনের সামষ্টিক নম্বর দেওয়া হয়নি — আগে অন্তত ০ দিন`, 5000); const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
     if (!list.length) return toast('কোনো শিক্ষার্থীর নম্বর দেওয়া হয়নি'); return printDoc(`অগ্রগতি প্রতিবেদন - ${CLASS_NAME[UI.as.cls]}`, reportsDoc(list, UI.as.year, UI.as.term, DB.repPP || 1)); }
-  if ('asPrint' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st) printDoc(`অগ্রগতি প্রতিবেদন - ${st.name}`, reportDoc(st, UI.as.year, UI.as.term)); return; }
+  if ('asPrint' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st && missingS(st, UI.as.year, UI.as.term).length) toast('⚠ সামষ্টিক নম্বর দেওয়া হয়নি: ' + missingS(st, UI.as.year, UI.as.term).join(', ') + ' — অন্তত ০ দিন', 5000); if (st) printDoc(`অগ্রগতি প্রতিবেদন - ${st.name}`, reportDoc(st, UI.as.year, UI.as.term)); return; }
   if ('asCopy' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st) copyText(reportText(st, UI.as.year, UI.as.term), 'রিপোর্ট কপি হয়েছে — অভিভাবককে পাঠাতে পারেন'); return; }
   if ('asPrintSheet' in ds) return printDoc(`ফলাফল শিট - ${CLASS_NAME[UI.as.cls]}`, sheetDoc(UI.as.cls, UI.as.year, UI.as.term));
   if ('asCopySheet' in ds) return copyText(sheetText(UI.as.cls, UI.as.year, UI.as.term), 'ফলাফল কপি হয়েছে');
