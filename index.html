@@ -384,7 +384,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .t1,.sech,h1,h2,h3,b,strong{letter-spacing:.1px;text-shadow:0 .5px 0 rgba(10,28,56,.18)}
 .t2{color:#3A4E6C}
 .card{border:1.5px solid #D3E4D9;background:#fff;box-shadow:0 6px 18px rgba(18,40,74,.10)}
-.tile,.lrow{position:relative;overflow:hidden;border:2px solid var(--bd);background:linear-gradient(160deg,#FFFFFF 0%,#F7F8FF 55%,#EFF3FF 100%);box-shadow:0 6px 16px rgba(70,80,190,.10),0 1px 3px rgba(70,80,190,.08)}
+.tile,.lrow{position:relative;overflow:hidden;border:2px solid var(--bd);background:#FFFFFF;box-shadow:0 6px 16px rgba(70,80,190,.10),0 1px 3px rgba(70,80,190,.08)}
 .tile>*,.lrow>*{position:relative}
 .tile:active,.lrow:active{box-shadow:0 2px 6px rgba(70,80,190,.16)}
 .ib{position:relative;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 -3px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.40)!important}
@@ -394,7 +394,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .btn.solid{background:linear-gradient(180deg,#2FA46A 0%,#1E7F4F 55%,#176A41 100%);border-color:#176A41;box-shadow:0 4px 12px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .btn.danger.solid{background:linear-gradient(180deg,#D9443A 0%,#B42318 60%,#9A1C13 100%)}
 .btn.ghost{box-shadow:none}
-.chips button{border:2px solid var(--bd);background:linear-gradient(160deg,#FFFFFF,#F0F4FF);box-shadow:0 3px 8px rgba(70,80,190,.10)}
+.chips button{border:2px solid var(--bd);background:#FFFFFF;box-shadow:0 3px 8px rgba(70,80,190,.10)}
 .chips button.on{background:linear-gradient(180deg,#2FA46A,#1E7F4F 60%,#176A41);border-color:#176A41;box-shadow:0 3px 9px rgba(30,127,79,.35),inset 0 1px 0 rgba(255,255,255,.35)}
 .tabs2{border:2px solid var(--bd)}
 .tabs2{background:#fff}
@@ -403,7 +403,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .mem{border-top-color:#E1E3F7}
 .nav{background:#fff;border-top:2px solid var(--bd);box-shadow:0 -4px 16px rgba(70,80,190,.10)}
 .nav button span.p{border:1.5px solid transparent}
-.nav button.on span.p{border:2px solid var(--bd);background:linear-gradient(160deg,#FFFFFF,#EEF2FF)}
+.nav button.on span.p{border:2px solid var(--bd);background:#FFFFFF}
 .field input,.field select,.field textarea{border-width:1.5px}
 </style>
 </head>
@@ -459,7 +459,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.20';
+const WEB_VERSION = '10.21';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
