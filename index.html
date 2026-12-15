@@ -377,7 +377,8 @@ button.psrow.pslog{flex-direction:row;align-items:center;width:100%;background:#
 button.psrow.pslog:first-child{border-top:0}
 /* ===== v10.3 থিম: কালপুরুষ ফন্ট; ট্যাবে হালকা বেগুনি-নীল বর্ডার (প্রশ্নব্যাংকের ২০২৬ কার্ডের মতো) ===== */
 @font-face{font-family:'Kalpurush';src:url('fonts/Kalpurush.woff2') format('woff2');font-display:swap;size-adjust:108%}
-:root{--ink:#0A1C38;--mute:#2F4260;--line:#C9DDD0;--bd:#CFD0F2}
+:root{--ink:#0A1C38;--mute:#2F4260;--line:#C9DDD0;--bd:#CFD0F2;--bg:#FFFFFF}
+html,body,.app{background:#FFFFFF!important}.app{box-shadow:none}
 body,body *:not(.pfs):not(svg):not(svg *){font-family:'Kalpurush','Hind Siliguri','SolaimanLipi','Noto Sans Bengali',sans-serif!important}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .t1,.sech,h1,h2,h3,b,strong{letter-spacing:.1px;text-shadow:0 .5px 0 rgba(10,28,56,.18)}
@@ -458,7 +459,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.19';
+const WEB_VERSION = '10.20';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
