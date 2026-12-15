@@ -456,7 +456,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.15';
+const WEB_VERSION = '10.16';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2866,20 +2866,27 @@ function subjMax(cls, sid){
   return {c:30, s:70};
 }
 const passMark = smax => Math.round(smax * 0.33);   // 70 → 23, 50 → 17
-/* a subject with a summative part must have a summative mark (at least 0) once its continuous mark is in */
+/* once one part of a subject is in, a blank other part counts as 0 — and is listed so the teacher can fill it */
 const blankV = v => v === '' || v == null;
 function missingS(st, year, term){
-  return studentSubjects(st).filter(([sid]) => { const mx = subjMax(st.cls, sid), m = markBox(year, term, st.cls, sid)[st.id]; return mx.s && m && !blankV(m.c) && blankV(m.s); }).map(x => x[1]);
+  const out = [];
+  studentSubjects(st).forEach(([sid, name]) => { const mx = subjMax(st.cls, sid), m = markBox(year, term, st.cls, sid)[st.id]; if (!mx.s || !m) return;
+    if (!blankV(m.c) && blankV(m.s)) out.push(name + ' — সামষ্টিক'); else if (blankV(m.c) && !blankV(m.s)) out.push(name + ' — ধারাবাহিক'); });
+  return out;
 }
 function missingClass(cls, year, term){ const ex = asExcl(year, term, cls); return sortedStudents(cls).filter(st => !ex.has(st.id)).map(st => ({st, subs: missingS(st, year, term)})).filter(x => x.subs.length); }
-const missWarn = miss => miss.length ? `<div class="rtwarn" role="alert"><div>⚠️ <b>সামষ্টিক নম্বর দেওয়া হয়নি</b> — ${bn(miss.length)} জনের: ${miss.slice(0, 6).map(x => `${esc(x.st.name)} (${x.subs.map(esc).join(', ')})`).join('; ')}${miss.length > 6 ? ' …' : ''}। ধারাবাহিক দিলে সামষ্টিকে অন্তত ০ দিতে হবে, নইলে পাশ-ফেল ঠিকভাবে হবে না।</div></div>` : '';
+const missWarn = miss => miss.length ? `<div class="rtwarn" role="alert"><div>⚠️ <b>ফাঁকা ঘর ০ ধরা হয়েছে</b> — ${bn(miss.length)} জনের: ${miss.slice(0, 8).map(x => `${esc(x.st.name)} (${x.subs.map(esc).join(', ')})`).join('; ')}${miss.length > 8 ? ' …' : ''}। ভুলে বাদ পড়ে থাকলে নম্বর দিন।</div></div>` : '';
 function missMarkInputs(){
   let n = 0;
-  document.querySelectorAll('input.mk[data-part="s"]').forEach(el => { const c = document.querySelector(`input.mk[data-part="c"][data-mk="${el.dataset.mk}"]${el.dataset.sj ? `[data-sj="${el.dataset.sj}"]` : ''}`);
-    const miss = !!c && toEn(c.value).trim() !== '' && toEn(el.value).trim() === ''; el.classList.toggle('miss', miss); if (miss) n++; });
+  document.querySelectorAll('input.mk[data-part="s"]').forEach(el => { const c = document.querySelector(`input.mk[data-part="c"][data-mk="${el.dataset.mk}"]${el.dataset.sj ? `[data-sj="${el.dataset.sj}"]` : ''}`); if (!c) return;
+    const cv = toEn(c.value).trim() !== '', sv = toEn(el.value).trim() !== '';
+    el.classList.toggle('miss', cv && !sv); c.classList.toggle('miss', sv && !cv); if (cv !== sv) n++; });
   return n;
 }
-function missNotify(){ const n = missMarkInputs(); if (n) toast(`⚠ ${bn(n)}টি ঘরে সামষ্টিক নম্বর দেওয়া হয়নি — অন্তত ০ দিন`, 4500); return n; }
+function missNotify(){ const n = missMarkInputs(); if (n) toast(`⚠ ${bn(n)}টি ঘর ফাঁকা — ০ ধরা হয়েছে (${missWhere()})`, 5000); return n; }
+function missWhere(){ const out = []; document.querySelectorAll('input.mk.miss').forEach(el => { const st = DB.students.find(x => x.id === el.dataset.mk), sj = el.dataset.sj || UI.as.subj;
+  const nm = (assessSubjectsFor(UI.as.cls).find(x => x[0] === sj) || [])[1] || ''; out.push(`${st ? st.name : ''}${UI.as.emode === 'subj' ? '' : ' ' + nm} ${el.dataset.part === 's' ? 'সামষ্টিক' : 'ধারাবাহিক'}`.trim()); });
+  return out.slice(0, 4).join(', ') + (out.length > 4 ? ' …' : ''); }
 const ordBn = n => bn(n) + ({1:'ম',2:'য়',3:'য়',4:'র্থ',5:'ম',6:'ষ্ঠ',7:'ম',8:'ম',9:'ম',10:'ম'}[n] || 'তম');
 function gradeOf(p){
   return p >= 80 ? 'A+' : p >= 70 ? 'A' : p >= 60 ? 'A-' : p >= 50 ? 'B' : p >= 40 ? 'C' : p >= 33 ? 'D' : 'F';
@@ -2904,7 +2911,7 @@ function termResult(st, year, term){
     if (!m || (m.c === '' || m.c == null) && (m.s === '' || m.s == null)) { if (!RELIGION_SUBJ[sid] || st.religion === sid) rows.push({sid, name, mx, has:false}); return; }
     const c = num(m.c), sm = num(m.s), tot = c + (mx.s ? sm : 0), full = mx.c + mx.s, pct = tot * 100 / full;
     /* pass/fail is decided on the summative part (33%: 23 of 70, 17 of 50); subjects with no summative part go by the total */
-    const sDone = mx.s && m.s !== '' && m.s != null, pass = sDone ? sm >= passMark(mx.s) : pct >= 33;
+    const pass = mx.s ? sm >= passMark(mx.s) : pct >= 33;   // a blank part counts as 0
     const grade = !pass ? 'F' : pct >= 33 ? gradeOf(pct) : 'D';
     rows.push({sid, name, mx, has:true, c, s:sm, tot, full, pct, grade, gp: GP[grade], pass});
   });
@@ -3240,7 +3247,7 @@ function onMarkInput(el){
   else if (t) t.textContent = box[id] ? bn(Math.round((num(m.c) + (mx.s ? num(m.s) : 0)) * 10) / 10) : '–';
   const ss = document.getElementById('stuSum'); if (ss && st) ss.innerHTML = stuSumHtml(st);
   const nm = missMarkInputs();
-  if (nm && !document.querySelector('input.mk.bad')) mkStatus(`✓ সংরক্ষিত — তবে ${bn(nm)}টি সামষ্টিক ঘর ফাঁকা, অন্তত ০ দিন`, true);
+  if (nm && !document.querySelector('input.mk.bad')) mkStatus(`✓ সংরক্ষিত — ${bn(nm)}টি ফাঁকা ঘর ০ ধরা হয়েছে: ${missWhere()}`, true);
   else if (!document.querySelector('input.mk.bad')) mkStatus('✓ সংরক্ষিত হয়েছে — ' + new Date().toLocaleTimeString('bn-BD', {hour:'numeric', minute:'2-digit', second:'2-digit'}));
 }
 function mkStatus(txt, bad){ const e = document.getElementById('mkStat'); if (!e) return; e.textContent = txt; e.style.color = bad ? '#B42318' : '#17663F'; }
@@ -3249,11 +3256,11 @@ function mkSaveNow(){
   document.querySelectorAll('input.mk:not(.bad)').forEach(el => onMarkInput(el));
   if (!save()) return;
   if (cloudOn()) cloudSync(true).catch(() => {});
+  const nm = missMarkInputs();
+  if (nm && !bad) { const f = document.querySelector('input.mk.miss'); if (f) f.focus(); mkStatus(`✓ সংরক্ষিত — ${bn(nm)}টি ফাঁকা ঘর ০ ধরা হয়েছে: ${missWhere()}`, true); return toast(`সংরক্ষিত হয়েছে। ${bn(nm)}টি ঘর ফাঁকা, ০ ধরা হয়েছে: ${missWhere()}`, 5500); }
   const A = UI.as, ids = new Set(); assessSubjectsFor(A.cls).forEach(([sid]) => { if (A.emode === 'subj' && sid !== A.subj) return; Object.keys(markBox(A.year, A.term, A.cls, sid)).forEach(k => ids.add(k)); });
   if (A.emode === 'stu') { const st = DB.students.find(x => x.id === A.esid), r = st && termResult(st, A.year, A.term); mkStatus(`✓ সংরক্ষিত হয়েছে — ${bn(r ? r.done.length : 0)}টি বিষয়ের নম্বর`); return toast(`${st ? st.name : ''}: ${bn(r ? r.done.length : 0)}টি বিষয়ের নম্বর সংরক্ষিত হয়েছে${cloudOn() ? ' (অনলাইনেও যাচ্ছে)' : ''}`); }
   const n = ids.size;
-  const nm = missMarkInputs();
-  if (nm && !bad) { const f = document.querySelector('input.mk.miss'); if (f) f.focus(); mkStatus(`⚠ সংরক্ষিত হয়েছে, কিন্তু ${bn(nm)}টি সামষ্টিক ঘর ফাঁকা — অন্তত ০ দিন`, true); return toast(`⚠ ${bn(nm)}টি ঘরে সামষ্টিক নম্বর নেই — অন্তত ০ দিন`, 5000); }
   if (bad) { mkStatus(`⚠ ${bn(bad)}টি লাল ঘর সংরক্ষিত হয়নি — পূর্ণমানের মধ্যে নম্বর লিখুন`, true); return toast(`${bn(bad)}টি ঘরে ভুল নম্বর — ঠিক করে আবার সংরক্ষণ করুন`); }
   mkStatus(`✓ সংরক্ষিত হয়েছে — ${bn(n)} জনের নম্বর`); toast(`${TERM_NAME[A.term]}: ${bn(n)} জনের নম্বর সংরক্ষিত হয়েছে${cloudOn() ? ' (অনলাইনেও যাচ্ছে)' : ''}`);
 }
@@ -6382,7 +6389,7 @@ function bindView(r){
     if (t) t.addEventListener('change', () => { UI.as.term = t.value; render(); });
     const sv = document.getElementById('asStu'); if (sv) sv.addEventListener('change', () => { UI.as.esid = sv.value; render(); });
     document.querySelectorAll('[data-mk]').forEach(el => el.addEventListener('input', () => onMarkInput(el)));
-    missMarkInputs();
+    if (missMarkInputs()) mkStatus(`${bn(document.querySelectorAll('input.mk.miss').length)}টি ঘর ফাঁকা — ০ ধরা হচ্ছে: ${missWhere()}`, true);
     const mks = [...document.querySelectorAll('input.mk')];
     mks.forEach((el, i) => el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== 'Tab' || e.shiftKey) return;
@@ -6546,9 +6553,9 @@ document.addEventListener('click', e => {
   if (ds.asEmode) { missNotify(); DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
   if (ds.asStu) { missNotify(); UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
-  if ('asPrintAll' in ds) { const mc = missingClass(UI.as.cls, UI.as.year, UI.as.term); if (mc.length) toast(`⚠ ${bn(mc.length)} জনের সামষ্টিক নম্বর দেওয়া হয়নি — আগে অন্তত ০ দিন`, 5000); const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
+  if ('asPrintAll' in ds) { const mc = missingClass(UI.as.cls, UI.as.year, UI.as.term); if (mc.length) toast(`⚠ ${bn(mc.length)} জনের কিছু ঘর ফাঁকা, ০ ধরা হয়েছে: ${mc.slice(0, 3).map(x => x.st.name + ' (' + x.subs.join(', ') + ')').join('; ')}${mc.length > 3 ? ' …' : ''}`, 6000); const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
     if (!list.length) return toast('কোনো শিক্ষার্থীর নম্বর দেওয়া হয়নি'); return printDoc(`অগ্রগতি প্রতিবেদন - ${CLASS_NAME[UI.as.cls]}`, reportsDoc(list, UI.as.year, UI.as.term, DB.repPP || 1)); }
-  if ('asPrint' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st && missingS(st, UI.as.year, UI.as.term).length) toast('⚠ সামষ্টিক নম্বর দেওয়া হয়নি: ' + missingS(st, UI.as.year, UI.as.term).join(', ') + ' — অন্তত ০ দিন', 5000); if (st) printDoc(`অগ্রগতি প্রতিবেদন - ${st.name}`, reportDoc(st, UI.as.year, UI.as.term)); return; }
+  if ('asPrint' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st && missingS(st, UI.as.year, UI.as.term).length) toast('⚠ ফাঁকা ঘর ০ ধরা হয়েছে: ' + missingS(st, UI.as.year, UI.as.term).join(', '), 5000); if (st) printDoc(`অগ্রগতি প্রতিবেদন - ${st.name}`, reportDoc(st, UI.as.year, UI.as.term)); return; }
   if ('asCopy' in ds) { const st = DB.students.find(x => x.id === UI.as.sid); if (st) copyText(reportText(st, UI.as.year, UI.as.term), 'রিপোর্ট কপি হয়েছে — অভিভাবককে পাঠাতে পারেন'); return; }
   if ('asPrintSheet' in ds) return printDoc(`ফলাফল শিট - ${CLASS_NAME[UI.as.cls]}`, sheetDoc(UI.as.cls, UI.as.year, UI.as.term));
   if ('asCopySheet' in ds) return copyText(sheetText(UI.as.cls, UI.as.year, UI.as.term), 'ফলাফল কপি হয়েছে');
