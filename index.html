@@ -459,7 +459,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.21';
+const WEB_VERSION = '10.22';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2864,7 +2864,7 @@ const gpaTxt = g => g == null ? '–' : bn(g.toFixed(2));
 function subjMax(cls, sid){
   if (cls !== 'pre' && (sid === 'pe' || sid === 'arts')) return {c:50, s:0};
   if (cls === 'pre' || CO_SUBJ.has(sid)) return {c:100, s:0};
-  if ((cls === '1' || cls === '2') && (sid === 'sps' || RELIGION_SUBJ[sid])) return {c:100, s:0};
+  if ((cls === '1' || cls === '2') && (sid === 'sps' || RELIGION_SUBJ[sid])) return {c:50, s:0};   // সমন্বিত ও ধর্ম: মোট ৫০
   if (cls === '1' || cls === '2') return {c:50, s:50};
   return {c:30, s:70};
 }
@@ -3106,7 +3106,7 @@ function marksBySubject(){
     ${nav(0)}
     <div class="card" style="gap:4px;padding:12px">
       <b style="font-size:15px">${esc(subjName)} · ${CLASS_NAME[A.cls]} · ${TERM_NAME[A.term]}</b>
-      <span class="t2" style="font-size:13px">${mx.s ? `ধারাবাহিক ${bn(mx.c)} + সামষ্টিক ${bn(mx.s)} = মোট ১০০ · পাশ: সামষ্টিকে ${bn(passMark(mx.s))}` : 'শুধু ধারাবাহিক মূল্যায়ন, পূর্ণমান ১০০'}। লিখলেই সংরক্ষিত হয়।</span>
+      <span class="t2" style="font-size:13px">${mx.s ? `ধারাবাহিক ${bn(mx.c)} + সামষ্টিক ${bn(mx.s)} = মোট ${bn(mx.c + mx.s)} · পাশ: সামষ্টিকে ${bn(passMark(mx.s))}` : `শুধু ধারাবাহিক মূল্যায়ন, পূর্ণমান ${bn(mx.c)}`}। লিখলেই সংরক্ষিত হয়।</span>
     </div>
     ${rows.length ? `<div class="list">
       <div class="mkhead"><span style="width:40px">রোল</span><span class="grow">নাম</span><span style="width:54px;text-align:center">${mx.s ? 'ধারা.' : 'নম্বর'}<br>${bn(mx.c)}</span>${mx.s ? `<span style="width:54px;text-align:center">সামষ্টিক<br>${bn(mx.s)}</span>` : ''}<span style="width:42px;text-align:right">মোট</span><span style="width:40px;text-align:center;font-size:11px">অনু-<br>পস্থিত</span></div>
@@ -3203,10 +3203,10 @@ function reportInner(st, year, term){
       <div class="ir"><span class="w2">পিতার নাম: ${st.father ? esc(st.father) : '......................'}</span><span>মাতার নাম: ${st.mother ? esc(st.mother) : '......................'}</span></div>
       <div class="ir"><span>মূল্যায়ন: ${tName(term)}, শিক্ষাবর্ষ ${bn(year)}</span></div></div>
       ${PHOTOS[st.id] ? `<img class="ph" src="${PHOTOS[st.id]}" alt="">` : ''}</div>
-    <table class="m"><thead><tr><th class="l">বিষয়</th><th>ধারাবাহিক</th><th>সামষ্টিক</th><th>মোট</th><th>গ্রেড</th><th>গ্রেড পয়েন্ট</th></tr></thead><tbody>
+    <table class="m"><thead><tr><th class="l">বিষয় (পূর্ণমান)</th><th>ধারাবাহিক</th><th>সামষ্টিক</th><th>মোট</th><th>গ্রেড</th><th>গ্রেড পয়েন্ট</th></tr></thead><tbody>
       ${r.rows.map(x => x.has
-        ? `<tr><td class="l">${esc(x.name)}</td><td${x.ab && !x.mx.s ? ' class="f"' : ''}>${x.ab && !x.mx.s ? 'অনুপস্থিত' : `${f1(x.c)}/${bn(x.mx.c)}`}</td><td${x.ab ? ' class="f"' : ''}>${x.mx.s ? (x.ab ? 'অনুপস্থিত' : `${f1(x.s)}/${bn(x.mx.s)}`) : '—'}</td><td>${f1(x.tot)}/${bn(x.full)}</td><td class="${x.grade==='F'?'f':''}">${x.grade}</td><td>${bn(x.gp.toFixed(2))}</td></tr>`
-        : `<tr><td class="l">${esc(x.name)}</td><td colspan="5" style="color:#777">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
+        ? `<tr><td class="l">${esc(x.name)} (${bn(x.full)})</td><td${x.ab && !x.mx.s ? ' class="f"' : ''}>${x.ab && !x.mx.s ? 'অনুপস্থিত' : `${f1(x.c)}/${bn(x.mx.c)}`}</td><td${x.ab ? ' class="f"' : ''}>${x.mx.s ? (x.ab ? 'অনুপস্থিত' : `${f1(x.s)}/${bn(x.mx.s)}`) : '—'}</td><td>${f1(x.tot)}/${bn(x.full)}</td><td class="${x.grade==='F'?'f':''}">${x.grade}</td><td>${bn(x.gp.toFixed(2))}</td></tr>`
+        : `<tr><td class="l">${esc(x.name)} (${bn(subjMax(st.cls, x.sid).c + subjMax(st.cls, x.sid).s)})</td><td colspan="5" style="color:#777">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
     </tbody></table>
     <div class="sum"><span>মোট প্রাপ্ত নম্বর: <b>${f1(r.tot)}/${bn(r.full)}</b></span><span>শতকরা: <b>${bn(Math.round(r.pct))}%</b></span><span>গ্রেড: <b>${r.grade || '–'}</b></span><span>জিপিএ: <b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></span>${me ? `<span>মেধাক্রম: <b>${ordBn(me.pos)}</b> (${bn(ranked.length)} জনের মধ্যে)</span>` : ''}${att.pct !== null ? `<span>উপস্থিতি (${bn(year)}): <b>${bn(att.pct)}%</b> (${bn(att.p)} দিন)</span>` : ''}</div>
     ${r.failed.length ? `<p class="f" style="margin:0 0 8px">উন্নতি প্রয়োজন: ${r.failed.map(x => esc(x.name)).join(', ')}</p>` : ''}
