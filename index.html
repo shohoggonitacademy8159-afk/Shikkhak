@@ -307,6 +307,8 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .mkgrid thead th{position:sticky;top:0;background:#F3F5FF;font-weight:700;color:#2F4260;z-index:2;font-size:12px;line-height:1.2}.mkgrid thead tr+tr th{top:25px}
 .mkgrid .nmc{position:sticky;left:0;background:#fff;text-align:left;min-width:104px;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-weight:600;z-index:1;box-shadow:2px 0 4px rgba(0,0,0,.06)}.mkgrid thead .nmc{z-index:3;background:#F3F5FF}
 .mkgrid .rl{display:inline-block;min-width:20px;color:#1F3A8A;font-weight:700}.mkgrid .mk{width:38px;min-height:34px;border-radius:8px;font-size:13.5px}.mkgrid .gt{font-weight:700;color:#1E7F4F;min-width:40px}
+.rmta{width:100%;box-sizing:border-box;border:1.5px solid #CFD0F2;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical;min-height:52px}
+.rmchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.rmchips button{flex:none;border:1.5px solid #B9D6C4;background:#F4FAF6;color:#17663F;border-radius:99px;padding:5px 10px;font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}.rmchips button:first-child{background:#E3F4EA;font-weight:700}
 .sbnav{display:flex;align-items:center;gap:8px;margin:2px 0}.sbnav .btn{flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbnav .btn[disabled]{opacity:.45}.sbnav>.t2{flex:none;font-size:13px}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
@@ -459,7 +461,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.23';
+const WEB_VERSION = '10.24';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -3015,6 +3017,7 @@ function assessment(){
   asRemember();
   const st = A.sid && DB.students.find(x => x.id === A.sid);
   if (A.view === 'report' && st) return head + `<div class="sec" style="padding-top:16px">${reportCardView(st)}</div>`;
+  if (A.view === 'remarks') return head + `<div class="sec" style="padding-top:16px">${remarksView()}</div>`;
   const years = [...new Set([String(new Date().getFullYear()), ...Object.keys(DB.marks)])].sort().reverse();
   const o3 = A.view !== 'entry' && only3();
   const top = `
@@ -3133,6 +3136,7 @@ function resultSheet(){
       ${(DB.repPP || 1) === 2 ? `<button class="tgchk${DB.repGpa ? ' on' : ''}" data-as-gpa role="checkbox" aria-checked="${!!DB.repGpa}"><span class="pschk${DB.repGpa ? ' on' : ''}" aria-hidden="true">${DB.repGpa ? '✓' : ''}</span><span class="grow"><b>রিপোর্টে জিপিএ দেখাবে</b><span class="t2" style="display:block;font-size:12px">টিক না দিলে জিপি কলাম ও জিপিএ থাকবে না</span></span></button>` : ''}
       <button class="btn solid" data-as-print-all>${ic('doc',18)} সবার রিপোর্ট কার্ড প্রিন্ট / PDF (${bn(ranked.length)} জন)</button>
       ${(DB.repPP || 1) > 1 ? `<p class="hint" style="margin:-2px 0 0">${(DB.repPP || 1) === 2 ? 'এক A4 পাতায় উপর-নিচে ২টি রিপোর্ট, নকশা করা বর্ডারসহ — মাঝের দাগ বরাবর কাটলে ২টি আলাদা কার্ড।' : 'এক A4 পাতায় ৪টি রিপোর্ট (A6 মাপ) — লেখা ছোট হবে।'}</p>` : ''}
+      <button class="btn full" data-as-rm-open style="border-color:#1E7F4F;color:#17663F">✍️ সবার শিক্ষকের মন্তব্য একসাথে দিন</button>
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
     <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
@@ -3220,14 +3224,45 @@ function reportInner(st, year, term){
     <div class="sg"><div>শ্রেণি শিক্ষক</div><div>প্রধান শিক্ষক${headTeacher() ? '<br>' + esc(headTeacher()) : ''}</div><div>অভিভাবক</div></div>
   </div>`;
 }
-const REMARKS = ['অত্যন্ত ভালো ফলাফল, এভাবে চালিয়ে যাও।','ভালো করেছ, আরও চেষ্টা করলে আরও ভালো হবে।','নিয়মিত পড়াশোনায় মনোযোগী হতে হবে।','নিয়মিত বিদ্যালয়ে উপস্থিত থাকতে হবে।','দুর্বল বিষয়গুলোতে বাড়িতে বাড়তি যত্ন প্রয়োজন।'];
+const REMARKS = ['অত্যন্ত ভালো ফলাফল, এভাবে চালিয়ে যাও।','ভালো করেছ, আরও চেষ্টা করলে আরও ভালো হবে।','নিয়মিত পড়াশোনায় মনোযোগী হতে হবে।','নিয়মিত বিদ্যালয়ে উপস্থিত থাকতে হবে।','দুর্বল বিষয়গুলোতে বাড়িতে বাড়তি যত্ন প্রয়োজন।','হাতের লেখা আরও সুন্দর করতে হবে।','আচরণ ও শৃঙ্খলা প্রশংসনীয়।','পাঠে আরও মনোযোগী হতে হবে।'];
+/* teacher's remark: suggested from the result (grade, failed subjects, attendance) so a whole class can be done in one tap */
+const GRADE_REMARK = {'A+':'অত্যন্ত ভালো ফলাফল, এভাবে চালিয়ে যাও।','A':'খুব ভালো করেছ, আরও চেষ্টা করলে আরও ভালো হবে।','A-':'ভালো করেছ, নিয়মিত অনুশীলন চালিয়ে যাও।','B':'ভালো, তবে পড়াশোনায় আরও মনোযোগী হতে হবে।','C':'চলনসই ফলাফল, নিয়মিত পড়াশোনা করতে হবে।','D':'উন্নতি প্রয়োজন, বাড়িতে বাড়তি যত্ন নিতে হবে।'};
+function autoRemark(st, year, term){
+  const r = termResult(st, year, term); if (!r.done.length) return '';
+  const att = yearAttendance(st, year), parts = [];
+  if (r.failed.length) parts.push(`${r.failed.map(x => x.name).join(', ')} বিষয়ে বিশেষ যত্ন ও নিয়মিত অনুশীলন প্রয়োজন।`);
+  else parts.push(GRADE_REMARK[r.grade] || GRADE_REMARK.C);
+  if (att.pct !== null && att.pct < 75) parts.push('নিয়মিত বিদ্যালয়ে উপস্থিত থাকতে হবে।');
+  return parts.join(' ');
+}
+const getRemark = (year, term, id) => ((DB.remarks[year] || {})[term] || {})[id] || '';
+function setRemark(year, term, id, txt){
+  DB.remarks[year] = DB.remarks[year] || {}; DB.remarks[year][term] = DB.remarks[year][term] || {};
+  txt = String(txt || '').trim().slice(0, 200); if (txt) DB.remarks[year][term][id] = txt; else delete DB.remarks[year][term][id];
+}
+function remarksView(){
+  const A = UI.as, {list, ranked} = classResults(A.cls, A.year, A.term), posOf = new Map(ranked.map(x => [x.st.id, x.pos]));
+  const filled = list.filter(({st}) => getRemark(A.year, A.term, st.id)).length;
+  return `<button class="crumb" data-as-back>${ic('back',18)} ফলাফল তালিকায় ফিরুন</button>
+    <div class="card" style="gap:8px"><b style="font-size:16px">শিক্ষকের মন্তব্য — ${CLASS_NAME[A.cls]}, ${tName(A.term)}</b>
+      <span class="t2" style="font-size:13px">${bn(list.length)} জনের মধ্যে ${bn(filled)} জনের মন্তব্য দেওয়া হয়েছে। লিখলেই সংরক্ষিত হয়।</span>
+      <button class="btn solid" data-as-rm-auto="empty">✨ গ্রেড অনুযায়ী মন্তব্য বসান (যাদের ফাঁকা)</button>
+      <div class="row2"><button class="btn" data-as-rm-auto="all">সবার মন্তব্য নতুন করে বসান</button><button class="btn" data-as-rm-same>সবার জন্য একই মন্তব্য</button></div>
+      <p class="hint" style="margin:0">গ্রেড, যে বিষয়ে ফেল আর উপস্থিতি দেখে মন্তব্য তৈরি হয়। পরে যে কারো মন্তব্য নিজের মতো বদলে নিতে পারবেন।</p></div>
+    <div style="display:flex;flex-direction:column;gap:10px">${list.map(({st, r}) => { const rm = getRemark(A.year, A.term, st.id), sug = [autoRemark(st, A.year, A.term), ...REMARKS].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 4);
+      return `<div class="card rmc" style="gap:6px;padding:12px">
+        <div style="display:flex;align-items:center;gap:8px"><span class="rollb">${st.roll ? esc(bn(st.roll)) : '–'}</span><b class="grow" style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(st.name)}</b>${r.done.length ? `<span class="t2" style="font-size:12.5px;flex:none;white-space:nowrap;padding-right:2px">${bn(Math.round(r.pct))}% · <b style="color:${r.grade === 'F' ? '#B42318' : '#1F3A8A'}">${r.grade}</b>${posOf.get(st.id) ? ' · ' + ordBn(posOf.get(st.id)) : ''}</span>` : '<span class="t2" style="font-size:12px">নম্বর নেই</span>'}</div>
+        <textarea class="rmta" data-rmk="${st.id}" rows="2" maxlength="200" enterkeyhint="next" placeholder="মন্তব্য লিখুন বা নিচ থেকে বেছে নিন">${esc(rm)}</textarea>
+        <div class="rmchips">${sug.map((x, i) => `<button data-as-rm-pick="${st.id}|${i}" title="${esc(x)}">${esc(x.length > 34 ? x.slice(0, 32) + '…' : x)}</button>`).join('')}</div></div>`; }).join('')}</div>
+    <button class="btn solid big full" data-as-back>✓ শেষ — ফলাফলে ফিরুন</button>`;
+}
 function reportCardView(st){
   const A = UI.as, remark = ((DB.remarks[A.year] || {})[A.term] || {})[st.id] || '';
   return `<button class="crumb" data-as-back>${ic('back',18)} ফলাফল তালিকায় ফিরুন</button>
     ${only3() ? `<div class="card" style="padding:10px 12px"><b style="font-size:14px">${T3_NAME} — অগ্রগতি রিপোর্ট</b></div>` : `<div class="tabs2" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${TERMS.map(([t, n]) => `<button role="tab" class="${A.term===t?'on':''}" data-as-term="${t}">${n.replace(' প্রান্তিক','')}</button>`).join('')}</div>`}
     <div class="card" style="gap:10px">
       ${field('asRemark','শিক্ষকের মন্তব্য', ta('asRemark', remark, 2, 'maxlength="200" placeholder="মন্তব্য লিখুন বা নিচ থেকে বেছে নিন"'))}
-      <div class="chips" style="flex-wrap:wrap">${REMARKS.map((x, i) => `<button data-as-remark="${i}" style="font-weight:500;font-size:13px">${x}</button>`).join('')}</div>
+      <div class="chips" style="flex-wrap:wrap">${autoRemark(st, A.year, A.term) ? `<button data-as-remark="auto" style="font-weight:700;font-size:13px">✨ ${esc(autoRemark(st, A.year, A.term))}</button>` : ''}${REMARKS.map((x, i) => `<button data-as-remark="${i}" style="font-weight:500;font-size:13px">${x}</button>`).join('')}</div>
     </div>
     ${missWarn(missingS(st, A.year, A.term).length ? [{st, subs:missingS(st, A.year, A.term)}] : [])}
     <div class="certwrap"><style>${REPORT_CSS}.certwrap .rep{padding:14px 12px;font-size:12.5px}</style><div id="repPreview">${reportInner(st, A.year, A.term)}</div></div>
@@ -6528,6 +6563,8 @@ function bindView(r){
       const nb = document.querySelector('.sbnav .btn.solid:not([disabled])'); if (!nb) return;
       e.preventDefault(); nb.click(); const f = document.querySelector('input.mk'); if (f) { f.focus(); toast(UI.as.emode === 'stu' ? 'পরের শিক্ষার্থী: ' + ((DB.students.find(x => x.id === UI.as.esid) || {}).name || '') : 'পরের বিষয়: ' + ((assessSubjectsFor(UI.as.cls).find(x => x[0] === UI.as.subj) || [])[1] || '')); }
     }));
+    document.querySelectorAll('textarea[data-rmk]').forEach((el, i, all) => { el.addEventListener('input', () => { setRemark(UI.as.year, UI.as.term, el.dataset.rmk, el.value); save(); });
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const nx = all[i + 1]; if (nx) { nx.focus(); nx.scrollIntoView && nx.scrollIntoView({block:'center'}); } else el.blur(); } }); });
     const rm = document.getElementById('asRemark');
     if (rm) rm.addEventListener('input', () => {
       const A = UI.as; DB.remarks[A.year] = DB.remarks[A.year] || {}; DB.remarks[A.year][A.term] = DB.remarks[A.year][A.term] || {};
@@ -6677,7 +6714,25 @@ document.addEventListener('click', e => {
   if (ds.asTerm) { UI.as.term = ds.asTerm; return render(); }
   if (ds.asReport) { UI.as.sid = ds.asReport; UI.as.view = 'report'; window.scrollTo(0,0); return render(); }
   if ('asBack' in ds) { UI.as.view = 'sheet'; UI.as.sid = null; return render(); }
-  if (ds.asRemark) { const rm = document.getElementById('asRemark'); if (rm) { rm.value = REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
+  if (ds.asRemark) { const rm = document.getElementById('asRemark'), st = DB.students.find(x => x.id === UI.as.sid); if (rm) { rm.value = ds.asRemark === 'auto' ? (st ? autoRemark(st, UI.as.year, UI.as.term) : '') : REMARKS[+ds.asRemark]; rm.dispatchEvent(new Event('input')); } return; }
+  if ('asRmOpen' in ds) { UI.as.view = 'remarks'; return render(); }
+  if (ds.asRmAuto) { const A = UI.as, {list} = classResults(A.cls, A.year, A.term);
+    const go = () => { let n = 0; list.forEach(({st}) => { if (ds.asRmAuto === 'empty' && getRemark(A.year, A.term, st.id)) return; const t = autoRemark(st, A.year, A.term); if (t) { setRemark(A.year, A.term, st.id, t); n++; } }); save(); render(); toast(n ? `${bn(n)} জনের মন্তব্য বসানো হয়েছে` : 'নতুন করে বসানোর মতো কেউ নেই (নম্বর দেওয়া আছে কিনা দেখুন)'); };
+    return ds.asRmAuto === 'all' ? confirmSheet('সবার মন্তব্য নতুন করে বসাবেন?', 'আগে লেখা সব মন্তব্য বদলে গ্রেড অনুযায়ী মন্তব্য বসবে।', 'বসান', go) : go(); }
+  if ('asRmSame' in ds) { return openSheet(`<h2 style="font-size:18px">সবার জন্য একই মন্তব্য</h2>
+      <div class="field"><label for="rmSame">মন্তব্য</label><textarea id="rmSame" rows="2" maxlength="200" placeholder="মন্তব্য লিখুন বা নিচ থেকে বেছে নিন"></textarea></div>
+      <div class="chips" style="flex-wrap:wrap;margin-bottom:10px">${REMARKS.map((x, i) => `<button data-as-rm-same-pick="${i}" style="font-weight:500;font-size:13px">${x}</button>`).join('')}</div>
+      <button class="tgchk" data-as-rm-over role="checkbox" aria-checked="false"><span class="pschk" aria-hidden="true"></span><span class="grow"><b>আগে লেখা মন্তব্যও বদলে দিন</b><span class="t2" style="display:block;font-size:12px">টিক না দিলে শুধু ফাঁকাগুলোতে বসবে</span></span></button>
+      <div class="row2" style="margin-top:10px"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-as-rm-same-go>বসান</button></div>`); }
+  if (ds.asRmSamePick) { const t = document.getElementById('rmSame'); if (t) t.value = REMARKS[+ds.asRmSamePick]; return; }
+  if ('asRmOver' in ds) { const b = document.querySelector('[data-as-rm-over]'), on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); const k = b.querySelector('.pschk'); k.classList.toggle('on', on); k.textContent = on ? '✓' : ''; return; }
+  if ('asRmSameGo' in ds) { const A = UI.as, t = (document.getElementById('rmSame') || {}).value || '', over = (document.querySelector('[data-as-rm-over]') || {getAttribute:() => 'false'}).getAttribute('aria-checked') === 'true';
+    if (!t.trim()) return toast('আগে মন্তব্য লিখুন বা বেছে নিন'); let n = 0;
+    classResults(A.cls, A.year, A.term).list.forEach(({st}) => { if (!over && getRemark(A.year, A.term, st.id)) return; setRemark(A.year, A.term, st.id, t); n++; });
+    save(); closeSheet(); render(); return toast(`${bn(n)} জনের মন্তব্য বসানো হয়েছে`); }
+  if (ds.asRmPick) { const [id, i] = ds.asRmPick.split('|'), st = DB.students.find(x => x.id === id); if (!st) return; const A = UI.as;
+    const sug = [autoRemark(st, A.year, A.term), ...REMARKS].filter((x, k, a) => x && a.indexOf(x) === k).slice(0, 4), ta2 = document.querySelector(`textarea[data-rmk="${id}"]`);
+    if (ta2) { ta2.value = sug[+i] || ''; setRemark(A.year, A.term, id, ta2.value); save(); toast('মন্তব্য বসানো হয়েছে'); } return; }
   if ('asSave' in ds) return mkSaveNow();
   if ('asMove' in ds) return mvSheet();
   if (ds.mvScope || ds.mvHow) { if (ds.mvScope) UI.mv.scope = ds.mvScope; if (ds.mvHow) UI.mv.how = ds.mvHow;
