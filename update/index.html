@@ -459,7 +459,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.22';
+const WEB_VERSION = '10.23';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -3130,8 +3130,9 @@ function resultSheet(){
       <b style="font-size:15px">${CLASS_NAME[A.cls]} · ${tName(A.term)} · ${bn(A.year)}</b>
       <div class="sumrow">${Object.keys(GRADE_COL).filter(g => gc[g]).map(g => `<span style="color:${GRADE_COL[g][0]};background:${GRADE_COL[g][1]}">${g}: ${bn(gc[g])} জন</span>`).join('')}</div>
       <div class="field" style="margin:2px 0 0"><label>সবার রিপোর্ট কার্ড — এক পাতায় কয়টি</label><div class="chips" role="radiogroup" aria-label="এক পাতায় কয়টি রিপোর্ট">${REP_PP.map(([n, l]) => `<button role="radio" aria-checked="${(DB.repPP || 1) === n}" class="${(DB.repPP || 1) === n ? 'on' : ''}" data-as-pp="${n}">${l}</button>`).join('')}</div></div>
+      ${(DB.repPP || 1) === 2 ? `<button class="tgchk${DB.repGpa ? ' on' : ''}" data-as-gpa role="checkbox" aria-checked="${!!DB.repGpa}"><span class="pschk${DB.repGpa ? ' on' : ''}" aria-hidden="true">${DB.repGpa ? '✓' : ''}</span><span class="grow"><b>রিপোর্টে জিপিএ দেখাবে</b><span class="t2" style="display:block;font-size:12px">টিক না দিলে জিপি কলাম ও জিপিএ থাকবে না</span></span></button>` : ''}
       <button class="btn solid" data-as-print-all>${ic('doc',18)} সবার রিপোর্ট কার্ড প্রিন্ট / PDF (${bn(ranked.length)} জন)</button>
-      ${(DB.repPP || 1) > 1 ? `<p class="hint" style="margin:-2px 0 0">${(DB.repPP || 1) === 2 ? 'এক A4 পাতায় ২টি রিপোর্ট আড়াআড়ি থাকবে — মাঝের দাগ বরাবর কাটলে A5 মাপের ২টি রিপোর্ট।' : 'এক A4 পাতায় ৪টি রিপোর্ট (A6 মাপ) — লেখা ছোট হবে।'}</p>` : ''}
+      ${(DB.repPP || 1) > 1 ? `<p class="hint" style="margin:-2px 0 0">${(DB.repPP || 1) === 2 ? 'এক A4 পাতায় উপর-নিচে ২টি রিপোর্ট, নকশা করা বর্ডারসহ — মাঝের দাগ বরাবর কাটলে ২টি আলাদা কার্ড।' : 'এক A4 পাতায় ৪টি রিপোর্ট (A6 মাপ) — লেখা ছোট হবে।'}</p>` : ''}
       <div class="row2"><button class="btn" data-as-print-sheet>${ic('doc',18)} ফলাফল শিট প্রিন্ট</button><button class="btn" data-as-copy-sheet>${ic('copy',18)} কপি</button></div>
     </div>
     <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
@@ -3245,8 +3246,60 @@ function reportDoc(st, year, term){
 }
 /* all report cards of a class: 1, 2 (each turned sideways, cut in half → A5) or 4 (A6) on one A4 page */
 const REP_PP = [[1,'১টি'],[2,'২টি'],[4,'৪টি']];
+
+/* two report cards on one A4 portrait page, one above the other, each a half-page card with a decorated green-gold
+   border and a gap (cut line) between them */
+const HALF_CSS = `
+.hpg{width:194mm;height:281mm;display:flex;flex-direction:column;justify-content:space-between;page-break-after:always;break-after:page}.hpg:last-child{page-break-after:auto;break-after:auto}
+.gap{height:9mm;position:relative}.gap:before{content:'';position:absolute;left:5mm;right:0;top:50%;border-top:1px dashed #999}.gap svg{position:absolute;left:0;top:50%;width:4mm;height:4mm;margin-top:-2mm}
+.hr{position:relative;width:194mm;height:136mm;box-sizing:border-box;padding:6mm 7mm 5mm;border:2.2px solid #1F5E3F;outline:1px solid #C99A2E;outline-offset:-2.6mm;border-radius:2mm;font-size:9pt;color:#111;display:flex;flex-direction:column;overflow:hidden;background:#fff}
+.cn{position:absolute;width:11mm;height:11mm}.cn.tl{left:1mm;top:1mm}.cn.tr{right:1mm;top:1mm;transform:scaleX(-1)}.cn.bl{left:1mm;bottom:1mm;transform:scaleY(-1)}.cn.br{right:1mm;bottom:1mm;transform:scale(-1,-1)}
+.hh{display:flex;align-items:center;gap:3mm;padding:0 6mm}.hh img,.hh>span{width:13mm;height:13mm;object-fit:contain;flex:none}.hm{flex:1;text-align:center}.hm .s{font-size:13.5pt;font-weight:700;line-height:1.15}.hm .sub{font-size:8.5pt;color:#333}
+.tt{text-align:center;margin:1.6mm 0 1.8mm}.tt span{display:inline-block;background:#1F5E3F;color:#fff;border-radius:10mm;padding:.6mm 5mm;font-size:9.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ib2{border:.8px solid #9FBFAE;border-radius:1.5mm;padding:1mm 2.5mm;margin-bottom:2mm;background:#F6FAF7;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ir2{display:flex;gap:6mm;line-height:1.45}.ir2 .nm{min-width:44%}
+.bd{display:flex;gap:3mm;flex:1;min-height:0}
+.mt{border-collapse:collapse;flex:0 0 62%;align-self:flex-start;font-size:9pt}.mt th,.mt td{border:.8px solid #555;padding:1.15mm 1mm;text-align:center;line-height:1.25}.mt th{background:#E4EFE8;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.mt .l{text-align:left}.mt.dn th,.mt.dn td{padding:.5mm 1mm}.f{color:#B42318;font-weight:700}
+.sd{flex:1;display:flex;flex-direction:column;gap:2mm;min-width:0}
+.sm2{display:grid;grid-template-columns:1fr 1fr;gap:1.2mm}.sm2 div{border:.8px solid #9FBFAE;border-radius:1.5mm;padding:.6mm 1.5mm;display:flex;flex-direction:column;text-align:center}.sm2 span{font-size:7.6pt;color:#3A4E6C}.sm2 b{font-size:11pt;color:#1F3A8A}
+.fl{font-size:8pt;color:#B42318}.rmk{border:.8px dashed #888;border-radius:1.5mm;padding:1mm 1.5mm;flex:1;font-size:8.4pt;min-height:10mm}
+.sg2{display:flex;justify-content:space-between;margin-top:auto;padding:5mm 6mm 0}.sg2 div{width:34mm;border-top:.8px solid #333;text-align:center;font-size:8.4pt;padding-top:.6mm}`;
+const HALF_CORNER = p => `<svg class="cn ${p}" viewBox="0 0 40 40"><path d="M2 38 V14 Q2 2 14 2 H38" fill="none" stroke="#1F5E3F" stroke-width="2.2"/><path d="M8 38 V18 Q8 8 18 8 H38" fill="none" stroke="#C99A2E" stroke-width="1"/><circle cx="12" cy="12" r="3.2" fill="#C99A2E"/><path d="M12 4 L14 10 L20 12 L14 14 L12 20 L10 14 L4 12 L10 10 Z" fill="#1F5E3F"/></svg>`;
+function reportHalf(st, year, term){
+  const T = DB.teacher, r = termResult(st, year, term), gpa = !!DB.repGpa;
+  const {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
+  const att = yearAttendance(st, year), f1 = x => bn(Math.round(x * 10) / 10);
+  const sub = [T.upazila && 'উপজেলা: ' + T.upazila, T.district && 'জেলা: ' + T.district].filter(Boolean).join(', ');
+  const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '', L = logoL(), Rt = logoR(), on = T.logoTop !== false;
+  return `<div class="hr">${['tl','tr','bl','br'].map(HALF_CORNER).join('')}
+    <div class="hh">${on && L ? `<img src="${L}" alt="">` : '<span></span>'}<div class="hm"><div class="s">${esc(T.school)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>${on && Rt ? `<img src="${Rt}" alt="">` : '<span></span>'}</div>
+    <div class="tt"><span>শিক্ষার্থীর অগ্রগতি প্রতিবেদন — ${tName(term)}, ${bn(year)}</span></div>
+    <div class="ib2"><div class="ir2"><span class="nm">নাম: <b>${esc(st.name)}</b></span><span>শ্রেণি: <b>${CLASS_NAME[st.cls] || ''}${st.section ? ' (' + esc(st.section) + ')' : ''}</b></span><span>রোল: <b>${st.roll ? esc(bn(st.roll)) : '–'}</b></span></div>
+      <div class="ir2"><span class="nm">পিতার নাম: ${st.father ? esc(st.father) : '....................'}</span><span>মাতার নাম: ${st.mother ? esc(st.mother) : '....................'}</span></div></div>
+    <div class="bd">
+      <table class="mt${r.rows.length > 9 ? ' dn' : ''}"><thead><tr><th class="l">বিষয় (পূর্ণমান)</th><th>ধারাবাহিক</th><th>সামষ্টিক</th><th>মোট</th><th>গ্রেড</th>${gpa ? '<th>জিপি</th>' : ''}</tr></thead><tbody>
+      ${r.rows.map(x => x.has ? `<tr><td class="l">${esc(x.name)} (${bn(x.full)})</td><td${x.ab && !x.mx.s ? ' class="f"' : ''}>${x.ab && !x.mx.s ? 'অনুপস্থিত' : f1(x.c)}</td><td${x.ab ? ' class="f"' : ''}>${x.mx.s ? (x.ab ? 'অনুপস্থিত' : f1(x.s)) : '—'}</td><td>${f1(x.tot)}</td><td class="${x.grade === 'F' ? 'f' : ''}">${x.grade}</td>${gpa ? `<td>${bn(x.gp.toFixed(1))}</td>` : ''}</tr>`
+        : `<tr><td class="l">${esc(x.name)} (${bn(subjMax(st.cls, x.sid).c + subjMax(st.cls, x.sid).s)})</td><td colspan="${gpa ? 5 : 4}" style="color:#888">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
+      </tbody></table>
+      <div class="sd">
+        <div class="sm2"><div><span>মোট নম্বর</span><b>${f1(r.tot)}/${bn(r.full)}</b></div><div><span>শতকরা</span><b>${bn(Math.round(r.pct))}%</b></div><div><span>গ্রেড</span><b class="${r.grade === 'F' ? 'f' : ''}">${r.grade || '–'}</b></div>${gpa ? `<div><span>জিপিএ</span><b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></div>` : ''}${me ? `<div><span>মেধাক্রম</span><b>${ordBn(me.pos)}</b></div>` : ''}${att.pct !== null ? `<div><span>উপস্থিতি</span><b>${bn(att.pct)}%</b></div>` : ''}</div>
+        ${r.failed.length ? `<div class="fl">উন্নতি প্রয়োজন: ${r.failed.map(x => esc(x.name)).join(', ')}</div>` : ''}
+        <div class="rmk"><b>শিক্ষকের মন্তব্য:</b> ${esc(remark)}</div>
+      </div>
+    </div>
+    <div class="sg2"><div>শ্রেণি শিক্ষক</div><div>প্রধান শিক্ষক</div><div>অভিভাবক</div></div>
+  </div>`;
+}
+const CUT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#777" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>';
+function halfDoc(list, year, term){
+  const pages = []; for (let i = 0; i < list.length; i += 2) pages.push(list.slice(i, i + 2));
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>অগ্রগতি প্রতিবেদন</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif}${HALF_CSS}</style></head><body>
+  ${pages.map(g => `<div class="hpg">${reportHalf(g[0], year, term)}${g[1] ? `<div class="gap">${CUT_SVG}</div>${reportHalf(g[1], year, term)}` : ''}</div>`).join('')}</body></html>`;
+}
 function reportsDoc(list, year, term, pp){
   pp = [1, 2, 4].includes(+pp) ? +pp : 1;
+  if (pp === 2) return halfDoc(list, year, term);
   const pages = []; for (let i = 0; i < list.length; i += pp) pages.push(list.slice(i, i + pp));
   /* zoom (not transform) shrinks the layout box too, so print never splits a card across pages; the 2-up cards are laid
      out at the page top and only turned sideways by a transform */
@@ -6636,6 +6689,7 @@ document.addEventListener('click', e => {
     UI.exclOpen = Object.assign(UI.exclOpen || {}, {as:true}); save(); return softRender(); }
   if (ds.asEmode) { missNotify(); DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
   if (ds.asStu) { missNotify(); UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
+  if ('asGpa' in ds) { DB.repGpa = !DB.repGpa; save(); return render(); }
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
   if ('asPrintAll' in ds) { const mc = missingClass(UI.as.cls, UI.as.year, UI.as.term); if (mc.length) toast(`⚠ ${bn(mc.length)} জনের কিছু ঘর ফাঁকা, ০ ধরা হয়েছে: ${mc.slice(0, 3).map(x => x.st.name + ' (' + x.subs.join(', ') + ')').join('; ')}${mc.length > 3 ? ' …' : ''}`, 6000); const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
     if (!list.length) return toast('কোনো শিক্ষার্থীর নম্বর দেওয়া হয়নি'); return printDoc(`অগ্রগতি প্রতিবেদন - ${CLASS_NAME[UI.as.cls]}`, reportsDoc(list, UI.as.year, UI.as.term, DB.repPP || 1)); }
