@@ -471,7 +471,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.26';
+const WEB_VERSION = '10.27';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2249,7 +2249,7 @@ function lpLib(cls, sid){ return ((LP_LIB[cls] || {})[sid] || []).map(([title, p
    item: {id, cls, subj, title, chapter, type:'slides'|'video'|'pdf'|'link', url, slides:[{t, b:[..], big, img}]} */
 const MM_KEY = 'shikkhok_mm_v1';
 const MM_SRC = ['https://raw.githubusercontent.com/shohoggonitacademy8159-afk/Shikkhak/main/multimedia/index.json', 'https://cdn.jsdelivr.net/gh/shohoggonitacademy8159-afk/Shikkhak@main/multimedia/index.json'];
-const MM_TYPES = {slides:['স্লাইড','#7C4DCC','📽️'], video:['ভিডিও','#DC2626','▶️'], pdf:['পিডিএফ / ড্রাইভ','#0F766E','📄'], link:['লিংক','#1D4ED8','🔗']};
+const MM_TYPES = {ppt:['পাওয়ারপয়েন্ট','#D24726','📊'], slides:['স্লাইড','#7C4DCC','📽️'], video:['ভিডিও','#DC2626','▶️'], pdf:['পিডিএফ / ড্রাইভ','#0F766E','📄'], link:['লিংক','#1D4ED8','🔗']};
 const mmCache = () => { try { return JSON.parse(localStorage.getItem(MM_KEY) || 'null') || {at:0, items:[]}; } catch(e) { return {at:0, items:[]}; } };
 let MM_BUSY = false;
 async function mmLoad(force){
@@ -2285,11 +2285,21 @@ function mmView(){
 /* presenter: full-screen slides / embedded video or drive file, for taking the class on a projector or TV */
 const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
 const driveId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/); return m && m[1]; };
+/* where a PowerPoint / Google Slides / Drive / pdf link can be shown inside the app */
+function mmEmbed(u){
+  u = String(u || ''); let m;
+  if ((m = u.match(/docs\.google\.com\/presentation\/d\/([\w-]+)/))) return `https://docs.google.com/presentation/d/${m[1]}/embed?start=false&loop=false&delayms=60000`;
+  if ((m = u.match(/docs\.google\.com\/(document|spreadsheets)\/d\/([\w-]+)/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
+  if (driveId(u)) return `https://drive.google.com/file/d/${driveId(u)}/preview`;
+  if (/\.(pptx?|ppsx?|docx?|xlsx?)(\?|#|$)/i.test(u)) return 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(u);
+  if (/onedrive\.live\.com\/embed|1drv\.ms/i.test(u)) return u;
+  return '';
+}
 function mmOpen(id){
   const x = mmCache().items.find(i => i.id === id); if (!x) return;
   if (x.type === 'slides' && (!x.slides || !x.slides.length)) return toast('এই স্লাইডে কিছু নেই');
   if (x.type === 'video' && !ytId(x.url) && !/\.(mp4|webm)(\?|$)/i.test(x.url || '')) return window.open(x.url, '_blank');
-  if ((x.type === 'pdf' || x.type === 'link') && !driveId(x.url)) return window.open(x.url, '_blank');
+  if ((x.type === 'pdf' || x.type === 'link' || x.type === 'ppt') && !mmEmbed(x.url)) return window.open(x.url, '_blank');
   UI.mmShow = {x, i:0}; mmPaint();
 }
 function mmPaint(){
@@ -2304,7 +2314,7 @@ function mmPaint(){
     body = `<div class="mmslide${M.i === 0 ? ' first' : ''}">${sl.t ? `<h2>${esc(sl.t)}</h2>` : ''}${sl.big ? `<div class="big">${esc(sl.big)}</div>` : ''}${sl.img ? `<img src="${esc(sl.img)}" alt="">` : ''}${(sl.b || []).length ? `<ul>${sl.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`; }
   else if (x.type === 'video' && ytId(x.url)) body = `<iframe class="mmframe" src="https://www.youtube.com/embed/${ytId(x.url)}?rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
   else if (x.type === 'video') body = `<video class="mmframe" src="${esc(x.url)}" controls playsinline></video>`;
-  else body = `<iframe class="mmframe" src="https://drive.google.com/file/d/${driveId(x.url)}/preview" allow="autoplay; fullscreen"></iframe>`;
+  else body = `<iframe class="mmframe" src="${esc(mmEmbed(x.url))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   ov.innerHTML = `<div class="mmbar"><b class="grow">${esc(x.title)}</b>${n ? `<span>${bn(M.i + 1)}/${bn(n)}</span>` : ''}<button data-mm-fs aria-label="পূর্ণ পর্দা">⛶</button><button data-mm-close aria-label="বন্ধ করুন">✕</button></div>
     <div class="mmstage">${body}</div>
     ${n ? `<div class="mmnav"><button data-mm-go="-1" ${M.i ? '' : 'disabled'}>‹ আগের</button><button data-mm-go="1" ${M.i < n - 1 ? '' : 'disabled'}>পরের ›</button></div>` : ''}`;
@@ -2316,18 +2326,19 @@ function mmAddSheet(){
   openSheet(`<h2 style="font-size:18px">মাল্টিমিডিয়া কনটেন্ট যোগ</h2><p class="t2" style="font-size:13px;margin:4px 0 10px">${CLASS_NAME[cls]} · ${esc(s[1] || '')} — যোগ করলে সব শিক্ষকের অ্যাপে অনলাইনে দেখা যাবে।</p>
     <div class="field"><label for="mmTitle">শিরোনাম</label><input id="mmTitle" maxlength="80" placeholder="যেমন: ভগ্নাংশের ধারণা"></div>
     <div class="field"><label for="mmChap">অধ্যায় / পাঠ (ঐচ্ছিক)</label><input id="mmChap" maxlength="60" placeholder="যেমন: অধ্যায় ৫"></div>
-    <div class="field"><label for="mmType">ধরন</label><select id="mmType"><option value="video">ইউটিউব ভিডিও</option><option value="pdf">গুগল ড্রাইভ / পিডিএফ / পাওয়ারপয়েন্ট লিংক</option><option value="slides">অ্যাপের স্লাইড (লিখে তৈরি)</option><option value="link">অন্য ওয়েব লিংক</option></select></div>
-    <div class="field" id="mmUrlF"><label for="mmUrl">লিংক</label><input id="mmUrl" inputmode="url" placeholder="https://..."></div>
+    <div class="field"><label for="mmType">ধরন</label><select id="mmType"><option value="ppt">পাওয়ারপয়েন্ট প্রেজেন্টেশন (ড্রাইভ / গুগল স্লাইড / .pptx লিংক)</option><option value="video">ইউটিউব ভিডিও</option><option value="pdf">গুগল ড্রাইভ / পিডিএফ লিংক</option><option value="slides">অ্যাপের স্লাইড (লিখে তৈরি)</option><option value="link">অন্য ওয়েব লিংক</option></select></div>
+    <div class="field" id="mmUrlF"><label for="mmUrl">লিংক</label><input id="mmUrl" inputmode="url" placeholder="https://..."><span class="hint" id="mmUrlH" style="display:block;margin-top:4px">পাওয়ারপয়েন্ট ফাইল গুগল ড্রাইভে রেখে "লিংক থাকা যে কেউ দেখতে পারবে" করে শেয়ার লিংক দিন; অথবা গুগল স্লাইডের লিংক দিন।</span></div>
     <div class="field" id="mmSlF" style="display:none"><label for="mmSl">স্লাইড — প্রতিটি স্লাইডের মাঝে একটি ফাঁকা লাইন দিন; প্রথম লাইন শিরোনাম, পরের লাইনগুলো পয়েন্ট</label><textarea id="mmSl" rows="8" placeholder="ভগ্নাংশ কী?\nএকটি জিনিসের সমান অংশ\nযেমন: একটি রুটির অর্ধেক\n\nলব ও হর\nউপরের সংখ্যা লব\nনিচের সংখ্যা হর"></textarea></div>
     <div class="row2"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-mm-save>যোগ করুন</button></div>`);
-  const t = document.getElementById('mmType'); t.addEventListener('change', () => { const sl = t.value === 'slides'; document.getElementById('mmSlF').style.display = sl ? '' : 'none'; document.getElementById('mmUrlF').style.display = sl ? 'none' : ''; });
+  const t = document.getElementById('mmType'); t.addEventListener('change', () => { const sl = t.value === 'slides'; document.getElementById('mmSlF').style.display = sl ? '' : 'none'; document.getElementById('mmUrlF').style.display = sl ? 'none' : ''; document.getElementById('mmUrlH').style.display = t.value === 'ppt' ? '' : 'none'; });
 }
 async function mmSave(){
   const g = id => ((document.getElementById(id) || {}).value || '').trim(), type = g('mmType'), title = g('mmTitle');
   if (!title) return toast('শিরোনাম দিন');
   const item = {cls:UI.lpClass, subj:UI.mmSubject, title, chapter:g('mmChap'), type, at:Date.now()};
   if (type === 'slides') { item.slides = g('mmSl').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(a => a.length).map(a => ({t:a[0], b:a.slice(1)})); if (!item.slides.length) return toast('স্লাইডের লেখা দিন'); }
-  else { item.url = g('mmUrl'); if (!/^https?:\/\//i.test(item.url)) return toast('সঠিক লিংক দিন (https:// দিয়ে শুরু)'); }
+  else { item.url = g('mmUrl'); if (!/^https?:\/\//i.test(item.url)) return toast('সঠিক লিংক দিন (https:// দিয়ে শুরু)');
+    if (type === 'ppt' && !mmEmbed(item.url)) return toast('এই লিংকে পাওয়ারপয়েন্ট দেখানো যাবে না — গুগল ড্রাইভ, গুগল স্লাইড বা .pptx ফাইলের লিংক দিন'); }
   const id = 'm' + Date.now().toString(36);
   try { await fsPatch('mm/' + id, item); closeSheet(); toast('যোগ হয়েছে — সবার অ্যাপে দেখা যাবে'); mmLoad(true); }
   catch(e) { toast(/PERMISSION/.test(e.message) ? 'অনুমতি নেই — Firebase Rules-এ mm অংশ যোগ করুন' : 'যোগ করা যায়নি — ইন্টারনেট দেখুন'); }
