@@ -309,6 +309,16 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .mkgrid .rl{display:inline-block;min-width:20px;color:#1F3A8A;font-weight:700}.mkgrid .mk{width:38px;min-height:34px;border-radius:8px;font-size:13.5px}.mkgrid .gt{font-weight:700;color:#1E7F4F;min-width:40px}
 .rmta{width:100%;box-sizing:border-box;border:1.5px solid #CFD0F2;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical;min-height:52px}
 .rmchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.rmchips button{flex:none;border:1.5px solid #B9D6C4;background:#F4FAF6;color:#17663F;border-radius:99px;padding:5px 10px;font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}.rmchips button:first-child{background:#E3F4EA;font-weight:700}
+#mmOv{position:fixed;inset:0;z-index:9998;background:#0B1220;color:#fff;display:flex;flex-direction:column}
+.mmbar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#111A2E}.mmbar b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmbar button{background:#22304D;color:#fff;border:0;border-radius:10px;min-width:40px;min-height:40px;font-size:18px;cursor:pointer}
+.mmstage{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;min-height:0}
+.mmslide{background:#fff;color:#0A1C38;width:100%;max-width:1100px;aspect-ratio:16/9;max-height:100%;border-radius:14px;padding:4% 6%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2.5vmin;border-top:1.4vmin solid #7C4DCC;overflow:auto}
+.mmslide h2{margin:0;font-size:clamp(22px,5.4vmin,56px);color:#5B3FA8;line-height:1.25}.mmslide.first{text-align:center;background:linear-gradient(135deg,#F5F0FF,#E6FFFB)}.mmslide.first h2{font-size:clamp(26px,7vmin,72px)}
+.mmslide .big{font-size:clamp(40px,13vmin,140px);text-align:center;line-height:1.1}.mmslide ul{margin:0;padding-left:1.2em;font-size:clamp(17px,3.8vmin,40px);line-height:1.5}.mmslide img{max-width:100%;max-height:45vh;object-fit:contain;align-self:center;border-radius:8px}
+.mmframe{width:100%;height:100%;max-width:1200px;border:0;border-radius:10px;background:#000}
+.mmnav{display:flex;gap:12px;padding:10px 12px 14px;justify-content:center}.mmnav button{flex:1;max-width:260px;min-height:50px;border:0;border-radius:12px;background:#7C4DCC;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.mmnav button[disabled]{opacity:.35}
+.mmstat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0}.mmrow{display:flex;align-items:center;gap:6px}.mmrow .mem{border-top:0}
+.mmic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}.mmplay{flex:none;color:#7C4DCC;font-weight:700;font-size:13px}
 .sbnav{display:flex;align-items:center;gap:8px;margin:2px 0}.sbnav .btn{flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbnav .btn[disabled]{opacity:.45}.sbnav>.t2{flex:none;font-size:13px}
 .elgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.elbox{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.elbox span{font-size:12px;color:#3E5070}.elbox b{font-size:17px}.elbox small{font-size:11.5px;color:#3E5070}
 .pflist{display:grid;gap:8px}.pfopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F7F9FB;border:1.5px solid #E3EAF1;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
@@ -461,7 +471,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.25';
+const WEB_VERSION = '10.26';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1413,6 +1423,7 @@ window.addEventListener('online', () => cloudSync());
 
 /* ---------- ui state ---------- */
 const UI = {as:{view:'entry', year:String(new Date().getFullYear()), term:'t1', cls:null, subj:null, sid:null}, gpfView:'simple', gpfShow:false, penShow:false, penMode:'auto', cert:{type:'study', orient:'land', cls:null, sid:null, q:'', memo:'', date:null, reason:'অভিভাবকের অনুরোধে', passed:''}, attDate:null, attView:'day', attMonth:null, attClass:null, committeeTab:'smc', showAllMembers:false, stuClass:'all', stuQuery:'', lpClass:'1', lpSubject:null};
+try { UI.lpTab = localStorage.getItem('shikkhok_lptab') || 'lp'; } catch(e) {}
 try { UI.committeeTab = localStorage.getItem('committeeTab') || 'smc'; } catch(e) {}
 
 const FEATURES_A = [
@@ -1426,7 +1437,7 @@ const FEATURES_A = [
   ['mother-meet','mother','#B4235A','মা সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['guardian-meet','family','#0369A1','অভিভাবক সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['leave','leave','#E0701A','ছুটি ও আবেদন','আবেদন ও ছুটির হিসাব'],
-  ['lesson-plan','plan','#7C4DCC','পাঠ পরিকল্পনা','সকল শ্রেণি ও বিষয়'],
+  ['lesson-plan','plan','#7C4DCC','পাঠ পরিকল্পনা ও মাল্টিমিডিয়া প্রজেক্ট','পাঠ পরিকল্পনা · মাল্টিমিডিয়া ক্লাস'],
   ['textbooks','book','#0E8C82','পাঠ্যবই','বই ও শিক্ষক সহায়িকা'],
   ['assessment','tools','#4F46E5','মূল্যায়ন ও অগ্রগতি','নম্বর, ফলাফল ও রিপোর্ট কার্ড'],
   ['certificates','cert','#C27C0E','সনদ ও কাগজপত্র','প্রত্যয়নপত্র ও ছাড়পত্র'],
@@ -2233,11 +2244,113 @@ LP_LIB['4'] = Object.assign(LP_LIB['4'] || {}, {math:[["বড় সংখ্�
 function lpLib(cls, sid){ return ((LP_LIB[cls] || {})[sid] || []).map(([title, pages, outcomes, materials, hook, pres, work, assess, homework]) =>
   ({title, pages, outcomes, materials, activities: LP_STEPS(hook, pres, work, assess), assessment: assess, homework})); }
 
+/* ---------- মাল্টিমিডিয়া ক্লাস: কনটেন্ট অনলাইনে থাকে (অ্যাপের আকার বাড়ে না) ----------
+   sources: (1) multimedia/index.json in the GitHub repo, (2) Firestore "mm" collection that the admin fills from the app.
+   item: {id, cls, subj, title, chapter, type:'slides'|'video'|'pdf'|'link', url, slides:[{t, b:[..], big, img}]} */
+const MM_KEY = 'shikkhok_mm_v1';
+const MM_SRC = ['https://raw.githubusercontent.com/shohoggonitacademy8159-afk/Shikkhak/main/multimedia/index.json', 'https://cdn.jsdelivr.net/gh/shohoggonitacademy8159-afk/Shikkhak@main/multimedia/index.json'];
+const MM_TYPES = {slides:['স্লাইড','#7C4DCC','📽️'], video:['ভিডিও','#DC2626','▶️'], pdf:['পিডিএফ / ড্রাইভ','#0F766E','📄'], link:['লিংক','#1D4ED8','🔗']};
+const mmCache = () => { try { return JSON.parse(localStorage.getItem(MM_KEY) || 'null') || {at:0, items:[]}; } catch(e) { return {at:0, items:[]}; } };
+let MM_BUSY = false;
+async function mmLoad(force){
+  const c = mmCache();
+  if (MM_BUSY || (!force && Date.now() - c.at < 3600e3 && c.items.length) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  MM_BUSY = true; UI.mmLoading = true; if (location.hash.slice(1) === 'lesson-plan') softRender();
+  let gh = null, fb = null;
+  for (const u of MM_SRC) { try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300e3), {cache:'no-store'}); if (r.ok) { const j = await r.json(); gh = (j.items || j || []).map(x => Object.assign({src:'gh'}, x)); break; } } catch(e) {} }
+  try { const r = await fetch(fsRoot('mm?pageSize=300')); if (r.ok) { const j = await r.json(); fb = (j.documents || []).map(d => Object.assign(fsObj(d.fields), {id:d.name.split('/').pop(), src:'fb'})); } } catch(e) {}
+  if (gh || fb) { const items = [...(gh || c.items.filter(x => x.src === 'gh')), ...(fb || c.items.filter(x => x.src === 'fb'))]; try { localStorage.setItem(MM_KEY, JSON.stringify({at:Date.now(), items})); } catch(e) {} }
+  else if (force) toast('অনলাইনের কনটেন্ট আনা যায়নি — ইন্টারনেট দেখুন');
+  MM_BUSY = false; UI.mmLoading = false; if (location.hash.slice(1) === 'lesson-plan') softRender();
+}
+const mmItems = (cls, sid) => mmCache().items.filter(x => String(x.cls) === String(cls) && (!sid || x.subj === sid));
+function mmView(){
+  const cls = UI.lpClass, subs = subjectsFor(cls), c = mmCache(); setTimeout(() => mmLoad(), 0);
+  const chips = `<div class="chips" role="tablist" aria-label="শ্রেণি">${CLASSES.map(([k,l]) => `<button class="${k===cls?'on':''}" data-lp-class="${k}">${l}</button>`).join('')}</div>`;
+  const status = `<div class="mmstat"><span class="t2">${UI.mmLoading ? 'অনলাইন থেকে আনা হচ্ছে…' : c.at ? 'শেষ হালনাগাদ: ' + esc(bkWhen(c.at)) : 'এখনো অনলাইন থেকে আনা হয়নি'}</span><button class="btn" data-mm-refresh style="min-height:34px;padding:0 12px">⟳ হালনাগাদ</button></div>`;
+  if (!UI.mmSubject) {
+    return chips + status + `<div class="top"><h2 style="font-size:17px">${CLASS_NAME[cls]} — মাল্টিমিডিয়া ক্লাস</h2><span class="count">${bn(mmItems(cls).length)}টি</span></div>
+      <div class="row2">${subs.map((s, i) => { const n = mmItems(cls, s[0]).length, col = SUBJ_COLORS[i % SUBJ_COLORS.length];
+        return `<button class="subj" data-mm-subject="${esc(s[0])}"><span class="ib sm" style="background:${col}">${S(P.book)}</span><span><span class="t1" style="font-size:14px">${esc(s[1])}</span><span class="t2">${n ? bn(n) + 'টি কনটেন্ট' : 'এখনো নেই'}</span></span></button>`; }).join('')}</div>
+      <p class="hint">মাল্টিমিডিয়া কনটেন্ট অনলাইনে থাকে, তাই অ্যাপের আকার বাড়ে না। একবার খোলা স্লাইড ইন্টারনেট ছাড়াও দেখা যায়; ভিডিও ও ড্রাইভের ফাইল দেখতে ইন্টারনেট লাগবে।</p>`;
+  }
+  const s = subs.find(x => x[0] === UI.mmSubject) || subs[0], items = mmItems(cls, s[0]);
+  return chips + status + `<button class="crumb" data-mm-subject="">${ic('back',18)} সব বিষয়</button>
+    <div class="top"><div><h2 style="font-size:18px">${esc(s[1])}</h2><span class="t2">${CLASS_NAME[cls]} · মাল্টিমিডিয়া ক্লাস</span></div></div>
+    ${UI.isAdmin ? `<button class="btn solid big full" data-mm-add>${ic('plus',20)} মাল্টিমিডিয়া কনটেন্ট যোগ করুন</button>` : ''}
+    ${items.length ? `<div class="list">${items.map(x => { const T = MM_TYPES[x.type] || MM_TYPES.link;
+      return `<div class="mmrow"><button class="mem tap grow" data-mm-open="${esc(x.id)}"><span class="mmic" style="background:${T[1]}">${T[2]}</span><span class="grow"><span class="t1" style="font-weight:700;font-size:14px">${esc(x.title)}</span><span class="t2">${x.chapter ? esc(x.chapter) + ' · ' : ''}${T[0]}${x.type === 'slides' && x.slides ? ' · ' + bn(x.slides.length) + 'টি স্লাইড' : ''}</span></span><span class="mmplay">ক্লাস নিন ›</span></button>${UI.isAdmin && x.src === 'fb' ? `<button class="btn danger ghost" data-mm-del="${esc(x.id)}" aria-label="মুছুন">${ic('trash',18)}</button>` : ''}</div>`; }).join('')}</div>`
+      : `<div class="card empty"><span class="ib" style="background:#7C4DCC">📽️</span><p class="t2" style="font-size:14px;line-height:1.6">${UI.mmLoading ? 'অনলাইন থেকে আনা হচ্ছে…' : 'এই বিষয়ে এখনো মাল্টিমিডিয়া কনটেন্ট যোগ হয়নি। নতুন কনটেন্ট যোগ হলে ইন্টারনেট চালু থাকলে এখানে নিজে থেকেই আসবে।'}</p></div>`}`;
+}
+/* presenter: full-screen slides / embedded video or drive file, for taking the class on a projector or TV */
+const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
+const driveId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/); return m && m[1]; };
+function mmOpen(id){
+  const x = mmCache().items.find(i => i.id === id); if (!x) return;
+  if (x.type === 'slides' && (!x.slides || !x.slides.length)) return toast('এই স্লাইডে কিছু নেই');
+  if (x.type === 'video' && !ytId(x.url) && !/\.(mp4|webm)(\?|$)/i.test(x.url || '')) return window.open(x.url, '_blank');
+  if ((x.type === 'pdf' || x.type === 'link') && !driveId(x.url)) return window.open(x.url, '_blank');
+  UI.mmShow = {x, i:0}; mmPaint();
+}
+function mmPaint(){
+  let ov = document.getElementById('mmOv'); const M = UI.mmShow;
+  if (!M) { if (ov) ov.remove(); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); return; }
+  if (!ov) { ov = document.createElement('div'); ov.id = 'mmOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', M.x.title); document.body.appendChild(ov);
+    let sx = 0; ov.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive:true});
+    ov.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && UI.mmShow && UI.mmShow.x.type === 'slides') mmGo(dx < 0 ? 1 : -1); }); }
+  const x = M.x, n = (x.slides || []).length;
+  let body;
+  if (x.type === 'slides') { const sl = x.slides[M.i] || {};
+    body = `<div class="mmslide${M.i === 0 ? ' first' : ''}">${sl.t ? `<h2>${esc(sl.t)}</h2>` : ''}${sl.big ? `<div class="big">${esc(sl.big)}</div>` : ''}${sl.img ? `<img src="${esc(sl.img)}" alt="">` : ''}${(sl.b || []).length ? `<ul>${sl.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`; }
+  else if (x.type === 'video' && ytId(x.url)) body = `<iframe class="mmframe" src="https://www.youtube.com/embed/${ytId(x.url)}?rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+  else if (x.type === 'video') body = `<video class="mmframe" src="${esc(x.url)}" controls playsinline></video>`;
+  else body = `<iframe class="mmframe" src="https://drive.google.com/file/d/${driveId(x.url)}/preview" allow="autoplay; fullscreen"></iframe>`;
+  ov.innerHTML = `<div class="mmbar"><b class="grow">${esc(x.title)}</b>${n ? `<span>${bn(M.i + 1)}/${bn(n)}</span>` : ''}<button data-mm-fs aria-label="পূর্ণ পর্দা">⛶</button><button data-mm-close aria-label="বন্ধ করুন">✕</button></div>
+    <div class="mmstage">${body}</div>
+    ${n ? `<div class="mmnav"><button data-mm-go="-1" ${M.i ? '' : 'disabled'}>‹ আগের</button><button data-mm-go="1" ${M.i < n - 1 ? '' : 'disabled'}>পরের ›</button></div>` : ''}`;
+}
+function mmGo(d){ const M = UI.mmShow; if (!M) return; M.i = Math.max(0, Math.min((M.x.slides || []).length - 1, M.i + d)); mmPaint(); }
+document.addEventListener('keydown', e => { if (!UI.mmShow) return; if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); mmGo(1); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); mmGo(-1); } else if (e.key === 'Escape') { UI.mmShow = null; mmPaint(); } });
+function mmAddSheet(){
+  const cls = UI.lpClass, s = subjectsFor(cls).find(x => x[0] === UI.mmSubject) || [];
+  openSheet(`<h2 style="font-size:18px">মাল্টিমিডিয়া কনটেন্ট যোগ</h2><p class="t2" style="font-size:13px;margin:4px 0 10px">${CLASS_NAME[cls]} · ${esc(s[1] || '')} — যোগ করলে সব শিক্ষকের অ্যাপে অনলাইনে দেখা যাবে।</p>
+    <div class="field"><label for="mmTitle">শিরোনাম</label><input id="mmTitle" maxlength="80" placeholder="যেমন: ভগ্নাংশের ধারণা"></div>
+    <div class="field"><label for="mmChap">অধ্যায় / পাঠ (ঐচ্ছিক)</label><input id="mmChap" maxlength="60" placeholder="যেমন: অধ্যায় ৫"></div>
+    <div class="field"><label for="mmType">ধরন</label><select id="mmType"><option value="video">ইউটিউব ভিডিও</option><option value="pdf">গুগল ড্রাইভ / পিডিএফ / পাওয়ারপয়েন্ট লিংক</option><option value="slides">অ্যাপের স্লাইড (লিখে তৈরি)</option><option value="link">অন্য ওয়েব লিংক</option></select></div>
+    <div class="field" id="mmUrlF"><label for="mmUrl">লিংক</label><input id="mmUrl" inputmode="url" placeholder="https://..."></div>
+    <div class="field" id="mmSlF" style="display:none"><label for="mmSl">স্লাইড — প্রতিটি স্লাইডের মাঝে একটি ফাঁকা লাইন দিন; প্রথম লাইন শিরোনাম, পরের লাইনগুলো পয়েন্ট</label><textarea id="mmSl" rows="8" placeholder="ভগ্নাংশ কী?\nএকটি জিনিসের সমান অংশ\nযেমন: একটি রুটির অর্ধেক\n\nলব ও হর\nউপরের সংখ্যা লব\nনিচের সংখ্যা হর"></textarea></div>
+    <div class="row2"><button class="btn big" data-close>বাতিল</button><button class="btn big solid" data-mm-save>যোগ করুন</button></div>`);
+  const t = document.getElementById('mmType'); t.addEventListener('change', () => { const sl = t.value === 'slides'; document.getElementById('mmSlF').style.display = sl ? '' : 'none'; document.getElementById('mmUrlF').style.display = sl ? 'none' : ''; });
+}
+async function mmSave(){
+  const g = id => ((document.getElementById(id) || {}).value || '').trim(), type = g('mmType'), title = g('mmTitle');
+  if (!title) return toast('শিরোনাম দিন');
+  const item = {cls:UI.lpClass, subj:UI.mmSubject, title, chapter:g('mmChap'), type, at:Date.now()};
+  if (type === 'slides') { item.slides = g('mmSl').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(a => a.length).map(a => ({t:a[0], b:a.slice(1)})); if (!item.slides.length) return toast('স্লাইডের লেখা দিন'); }
+  else { item.url = g('mmUrl'); if (!/^https?:\/\//i.test(item.url)) return toast('সঠিক লিংক দিন (https:// দিয়ে শুরু)'); }
+  const id = 'm' + Date.now().toString(36);
+  try { await fsPatch('mm/' + id, item); closeSheet(); toast('যোগ হয়েছে — সবার অ্যাপে দেখা যাবে'); mmLoad(true); }
+  catch(e) { toast(/PERMISSION/.test(e.message) ? 'অনুমতি নেই — Firebase Rules-এ mm অংশ যোগ করুন' : 'যোগ করা যায়নি — ইন্টারনেট দেখুন'); }
+}
+function mmClick(ds){
+  if ('mmRefresh' in ds) return mmLoad(true);
+  if (ds.mmSubject !== undefined) { UI.mmSubject = ds.mmSubject || null; return render(); }
+  if (ds.mmOpen) return mmOpen(ds.mmOpen);
+  if (ds.mmGo) return mmGo(+ds.mmGo);
+  if ('mmClose' in ds) { UI.mmShow = null; return mmPaint(); }
+  if ('mmFs' in ds) { const o = document.getElementById('mmOv'); if (document.fullscreenElement) document.exitFullscreen(); else if (o && o.requestFullscreen) o.requestFullscreen().catch(() => toast('পূর্ণ পর্দা চালু করা যায়নি')); return; }
+  if ('mmAdd' in ds) return mmAddSheet();
+  if ('mmSave' in ds) return mmSave();
+  if (ds.mmDel) return confirmSheet('এই কনটেন্ট মুছবেন?', 'সব শিক্ষকের অ্যাপ থেকে মুছে যাবে।', 'মুছুন', async () => { try { await fsReq('mm/' + ds.mmDel, {method:'DELETE'}); toast('মুছে ফেলা হয়েছে'); mmLoad(true); } catch(e) { toast('মোছা যায়নি'); } });
+}
+
 /* ---------- lesson plans ---------- */
 function subjectsFor(cls){
   return [...SUBJECTS[cls], ...((DB.customSubjects||{})[cls]||[]).map(s => [s.id, s.name, 'নিজের যোগ করা', true])];
 }
 function lessonPlan(){
+  const tabs = `<div class="tabs2" role="tablist" aria-label="পাঠ পরিকল্পনা ও মাল্টিমিডিয়া"><button role="tab" class="${UI.lpTab !== 'mm' ? 'on' : ''}" data-mm-tab="lp">📝 পাঠ পরিকল্পনা</button><button role="tab" class="${UI.lpTab === 'mm' ? 'on' : ''}" data-mm-tab="mm">📽️ মাল্টিমিডিয়া ক্লাস</button></div>`;
+  if (UI.lpTab === 'mm') { if (cloudOn()) admCheck(); return innerHeader('পাঠ পরিকল্পনা ও মাল্টিমিডিয়া','plan','#7C4DCC') + `<div class="sec" style="padding-top:16px">${tabs}${mmView()}</div>`; }
   const cls = UI.lpClass, subs = subjectsFor(cls);
   const plansOf = sid => DB.plans.filter(p => p.cls===cls && p.subject===sid);
   const chips = `<div class="chips" role="tablist" aria-label="শ্রেণি">${CLASSES.map(([k,l]) => `<button class="${k===cls?'on':''}" data-lp-class="${k}">${l}</button>`).join('')}</div>`;
@@ -2265,7 +2378,7 @@ function lessonPlan(){
         <div class="list">${lpLib(cls, s[0]).map((t, i) => { const used = plans.some(p => p.title === t.title);
           return `<button class="mem tap" data-lp-tpl="${i}"><span class="grow"><span class="t1" style="font-weight:600;font-size:14px">${esc(t.title)}</span><span class="t2 clamp">${t.pages ? 'পৃষ্ঠা ' + esc(t.pages) + ' · ' : ''}${esc(t.outcomes)}</span>${used ? '<span class="st" style="background:#E3F4EA;color:#17663F">ব্যবহৃত</span>' : ''}</span><span style="color:var(--mute)">${ic('plus',20)}</span></button>`; }).join('')}</div>` : ''}`;
   }
-  return innerHeader('পাঠ পরিকল্পনা','plan','#7C4DCC') + `<div class="sec" style="padding-top:16px">${chips}${body}</div>`;
+  return innerHeader('পাঠ পরিকল্পনা ও মাল্টিমিডিয়া','plan','#7C4DCC') + `<div class="sec" style="padding-top:16px">${tabs}${chips}${body}</div>`;
 }
 function planSheet(id, tpl){
   const cls = UI.lpClass, s = subjectsFor(cls).find(x => x[0]===UI.lpSubject);
@@ -6885,7 +6998,9 @@ document.addEventListener('click', e => {
   if (ds.stuDel) { const id = ds.stuDel;
     return confirmSheet('প্রোফাইল মুছবেন?', 'এই শিক্ষার্থীর সব তথ্য স্থায়ীভাবে মুছে যাবে।', 'মুছুন', () => { DB.students = DB.students.filter(x => x.id !== id); setPhoto(id, null); if (save()) toast('প্রোফাইল মুছে ফেলা হয়েছে'); }); }
   // lesson plans
-  if (ds.lpClass) { UI.lpClass = ds.lpClass; UI.lpSubject = null; return render(); }
+  if (ds.mmTab) { UI.lpTab = ds.mmTab; try { localStorage.setItem('shikkhok_lptab', ds.mmTab); } catch(e) {} return render(); }
+  if (Object.keys(ds).some(k => /^mm[A-Z]/.test(k))) return mmClick(ds);
+  if (ds.lpClass) { UI.lpClass = ds.lpClass; UI.lpSubject = null; UI.mmSubject = null; return render(); }
   if ('lpSubject' in ds) { UI.lpSubject = ds.lpSubject || null; window.scrollTo(0,0); return render(); }
   if ('lpAddsub' in ds) return addSubjectSheet();
   if (ds.lpDelsub) { const sid = ds.lpDelsub, cls = UI.lpClass;
