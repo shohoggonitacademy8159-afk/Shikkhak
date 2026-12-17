@@ -317,6 +317,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .mmslide .big{font-size:clamp(40px,13vmin,140px);text-align:center;line-height:1.1}.mmslide ul{margin:0;padding-left:1.2em;font-size:clamp(17px,3.8vmin,40px);line-height:1.5}.mmslide img{max-width:100%;max-height:45vh;object-fit:contain;align-self:center;border-radius:8px}
 .mmframe{width:100%;height:100%;max-width:1200px;border:0;border-radius:10px;background:#000}
 .mmnav{display:flex;gap:12px;padding:10px 12px 14px;justify-content:center}.mmnav button{flex:1;max-width:260px;min-height:50px;border:0;border-radius:12px;background:#7C4DCC;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.mmnav button[disabled]{opacity:.35}
+.mmhint{text-align:center;font-size:12.5px;color:#AFC0DD;padding:0 12px 10px}
 .mmstat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0}.mmrow{display:flex;align-items:center;gap:6px}.mmrow .mem{border-top:0}
 .mmic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}.mmplay{flex:none;color:#7C4DCC;font-weight:700;font-size:13px}
 .sbnav{display:flex;align-items:center;gap:8px;margin:2px 0}.sbnav .btn{flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbnav .btn[disabled]{opacity:.45}.sbnav>.t2{flex:none;font-size:13px}
@@ -471,7 +472,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.27';
+const WEB_VERSION = '10.28';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2285,16 +2286,21 @@ function mmView(){
 /* presenter: full-screen slides / embedded video or drive file, for taking the class on a projector or TV */
 const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m && m[1]; };
 const driveId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/); return m && m[1]; };
-/* where a PowerPoint / Google Slides / Drive / pdf link can be shown inside the app */
-function mmEmbed(u){
-  u = String(u || ''); let m;
-  if ((m = u.match(/docs\.google\.com\/presentation\/d\/([\w-]+)/))) return `https://docs.google.com/presentation/d/${m[1]}/embed?start=false&loop=false&delayms=60000`;
-  if ((m = u.match(/docs\.google\.com\/(document|spreadsheets)\/d\/([\w-]+)/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
-  if (driveId(u)) return `https://drive.google.com/file/d/${driveId(u)}/preview`;
-  if (/\.(pptx?|ppsx?|docx?|xlsx?)(\?|#|$)/i.test(u)) return 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(u);
-  if (/onedrive\.live\.com\/embed|1drv\.ms/i.test(u)) return u;
-  return '';
+/* where a PowerPoint / Google Slides / Drive / pdf link can be shown inside the app. Several viewers are tried in turn
+   ("অন্যভাবে খুলুন"), because a .pptx kept in Drive opens in Drive's preview but not in Slides' embed, and vice versa. */
+function mmViewers(u){
+  u = String(u || ''); let m; const out = [];
+  const gid = (m = u.match(/docs\.google\.com\/(?:presentation|document|spreadsheets)\/d\/([\w-]+)/)) ? m[1] : driveId(u);
+  if (gid) {
+    out.push(`https://drive.google.com/file/d/${gid}/preview`);
+    if (/docs\.google\.com\/presentation/.test(u)) out.push(`https://docs.google.com/presentation/d/${gid}/preview`, `https://docs.google.com/presentation/d/${gid}/embed?start=false&loop=false&delayms=60000`);
+    out.push('https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(`https://drive.google.com/uc?export=download&id=${gid}`));
+  } else if (/\.(pptx?|ppsx?|docx?|xlsx?)(\?|#|$)/i.test(u)) out.push('https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(u), 'https://docs.google.com/viewer?embedded=true&url=' + encodeURIComponent(u));
+  else if (/\.pdf(\?|#|$)/i.test(u)) out.push('https://docs.google.com/viewer?embedded=true&url=' + encodeURIComponent(u));
+  else if (/onedrive\.live\.com\/embed|1drv\.ms/i.test(u)) out.push(u);
+  return out;
 }
+const mmEmbed = u => mmViewers(u)[0] || '';
 function mmOpen(id){
   const x = mmCache().items.find(i => i.id === id); if (!x) return;
   if (x.type === 'slides' && (!x.slides || !x.slides.length)) return toast('এই স্লাইডে কিছু নেই');
@@ -2314,9 +2320,9 @@ function mmPaint(){
     body = `<div class="mmslide${M.i === 0 ? ' first' : ''}">${sl.t ? `<h2>${esc(sl.t)}</h2>` : ''}${sl.big ? `<div class="big">${esc(sl.big)}</div>` : ''}${sl.img ? `<img src="${esc(sl.img)}" alt="">` : ''}${(sl.b || []).length ? `<ul>${sl.b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`; }
   else if (x.type === 'video' && ytId(x.url)) body = `<iframe class="mmframe" src="https://www.youtube.com/embed/${ytId(x.url)}?rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
   else if (x.type === 'video') body = `<video class="mmframe" src="${esc(x.url)}" controls playsinline></video>`;
-  else body = `<iframe class="mmframe" src="${esc(mmEmbed(x.url))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-  ov.innerHTML = `<div class="mmbar"><b class="grow">${esc(x.title)}</b>${n ? `<span>${bn(M.i + 1)}/${bn(n)}</span>` : ''}<button data-mm-fs aria-label="পূর্ণ পর্দা">⛶</button><button data-mm-close aria-label="বন্ধ করুন">✕</button></div>
-    <div class="mmstage">${body}</div>
+  else { const vs = mmViewers(x.url); body = `<iframe class="mmframe" src="${esc(vs[(M.v || 0) % vs.length])}" allow="autoplay; fullscreen" allowfullscreen></iframe>`; }
+  ov.innerHTML = `<div class="mmbar"><b class="grow">${esc(x.title)}</b>${n ? `<span>${bn(M.i + 1)}/${bn(n)}</span>` : ''}${x.type !== 'slides' && x.type !== 'video' ? `${mmViewers(x.url).length > 1 ? `<button data-mm-alt aria-label="অন্যভাবে খুলুন" title="না খুললে চাপুন" style="font-size:13px;padding:0 10px">↻ অন্যভাবে</button>` : ''}<button data-mm-ext aria-label="বাইরে খুলুন" title="ড্রাইভ / স্লাইড অ্যাপে খুলুন" style="font-size:13px;padding:0 10px">↗</button>` : ''}<button data-mm-fs aria-label="পূর্ণ পর্দা">⛶</button><button data-mm-close aria-label="বন্ধ করুন">✕</button></div>
+    <div class="mmstage">${body}</div>${x.type !== 'slides' && x.type !== 'video' ? `<div class="mmhint">না খুললে "↻ অন্যভাবে" চাপুন। ফাইলটি ড্রাইভে "লিংক থাকা যে কেউ দেখতে পারবে" করে শেয়ার করা থাকতে হবে।</div>` : ''}
     ${n ? `<div class="mmnav"><button data-mm-go="-1" ${M.i ? '' : 'disabled'}>‹ আগের</button><button data-mm-go="1" ${M.i < n - 1 ? '' : 'disabled'}>পরের ›</button></div>` : ''}`;
 }
 function mmGo(d){ const M = UI.mmShow; if (!M) return; M.i = Math.max(0, Math.min((M.x.slides || []).length - 1, M.i + d)); mmPaint(); }
@@ -2349,6 +2355,8 @@ function mmClick(ds){
   if (ds.mmOpen) return mmOpen(ds.mmOpen);
   if (ds.mmGo) return mmGo(+ds.mmGo);
   if ('mmClose' in ds) { UI.mmShow = null; return mmPaint(); }
+  if ('mmAlt' in ds) { const M = UI.mmShow; if (M) { M.v = (M.v || 0) + 1; mmPaint(); toast(`অন্যভাবে খোলা হচ্ছে (${bn((M.v % mmViewers(M.x.url).length) + 1)}/${bn(mmViewers(M.x.url).length)})`); } return; }
+  if ('mmExt' in ds) { const M = UI.mmShow; if (M) window.open(M.x.url, '_blank'); return; }
   if ('mmFs' in ds) { const o = document.getElementById('mmOv'); if (document.fullscreenElement) document.exitFullscreen(); else if (o && o.requestFullscreen) o.requestFullscreen().catch(() => toast('পূর্ণ পর্দা চালু করা যায়নি')); return; }
   if ('mmAdd' in ds) return mmAddSheet();
   if ('mmSave' in ds) return mmSave();
