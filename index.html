@@ -461,7 +461,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.24';
+const WEB_VERSION = '10.25';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2952,10 +2952,25 @@ function classResults(cls, year, term){
   ranked.forEach((x, i) => { const k = key(x); if (k !== last) { pos = i + 1; last = k; } x.pos = pos; });
   return {list, ranked};
 }
-function yearAttendance(st, year){
+/* attendance counted in a result: the teacher can set the date range per year and assessment (default: the whole year) */
+const attRange = (year, term) => ((DB.attRange || {})[`${year}|${term}`]) || null;
+function yearAttendance(st, year, term){
+  const rg = term && attRange(year, term), from = rg ? rg.from : year + '-01-01', to = rg ? rg.to : year + '-12-31';
   let p = 0, a = 0;
-  Object.keys(DB.attendance.students).forEach(d => { if (!d.startsWith(year)) return; const v = DB.attendance.students[d][st.id]; if (v === 'p') p++; else if (v === 'a') a++; });
-  return {p, a, pct: (p + a) ? Math.round(p * 100 / (p + a)) : null};
+  Object.keys(DB.attendance.students).forEach(d => { if (d < from || d > to) return; const v = DB.attendance.students[d][st.id]; if (v === 'p') p++; else if (v === 'a') a++; });
+  return {p, a, pct: (p + a) ? Math.round(p * 100 / (p + a)) : null, from, to, custom: !!rg};
+}
+const attRangeTxt = att => att.custom ? `${dFmt(att.from)} – ${dFmt(att.to)}` : '';
+function attRangeCard(){
+  const A = UI.as, rg = attRange(A.year, A.term), Y = A.year;
+  const days = Object.keys(DB.attendance.students).filter(d => d >= (rg ? rg.from : Y + '-01-01') && d <= (rg ? rg.to : Y + '-12-31') && sortedStudents(A.cls).some(st => DB.attendance.students[d][st.id])).length;
+  const pre = [['পুরো বছর', '', ''], ['জানু–এপ্রিল', Y + '-01-01', Y + '-04-30'], ['মে–আগস্ট', Y + '-05-01', Y + '-08-31'], ['সেপ্টে–ডিসে', Y + '-09-01', Y + '-12-31']];
+  return `<details class="card" data-excl-box="att"${(UI.exclOpen || {}).att ? ' open' : ''} style="padding:12px 14px"><summary style="font-weight:700;font-size:14px;cursor:pointer">উপস্থিতির হিসাব: <span style="color:#1E7F4F">${rg ? `${dFmt(rg.from)} – ${dFmt(rg.to)}` : `পুরো বছর (${bn(Y)})`}</span></summary>
+    <p class="hint" style="margin:6px 0 8px">রিপোর্ট কার্ডে উপস্থিতি কোন তারিখ থেকে কোন তারিখ পর্যন্ত গোনা হবে, তা ঠিক করুন। এটি ${esc(tName(A.term))}, ${bn(Y)}-এর জন্য আলাদা থাকবে।</p>
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${pre.map(([l, f, t]) => `<button class="${(!rg && !f) || (rg && rg.from === f && rg.to === t) ? 'on' : ''}" data-as-att="${f}|${t}">${l}</button>`).join('')}</div>
+    <div class="row2"><div class="field"><label for="attFrom">শুরুর তারিখ</label><input type="date" id="attFrom" value="${rg ? rg.from : Y + '-01-01'}"></div><div class="field"><label for="attTo">শেষ তারিখ</label><input type="date" id="attTo" value="${rg ? rg.to : Y + '-12-31'}"></div></div>
+    <button class="btn solid full" data-as-att-set>এই তারিখগুলো দিয়ে হিসাব করুন</button>
+    <p class="hint" style="margin:6px 0 0">এই সময়ে ${CLASS_NAME[A.cls]}-এর হাজিরা নেওয়া হয়েছে ${bn(days)} দিন।</p></details>`;
 }
 
 const AS_KEY = 'shikkhok_as_v1';
@@ -3141,6 +3156,7 @@ function resultSheet(){
     </div>
     <details class="card" style="padding:12px 14px"${logoL() && logoR() ? '' : ' open'}><summary style="font-weight:700;font-size:14px;cursor:pointer">রিপোর্টের উপরের লোগো ${logoL() && logoR() ? '✓ দুই পাশে দুটি' : '— বামে সরকারি, ডানে প্রাথমিক শিক্ষা অধিদপ্তর'}</summary><div style="margin-top:10px">${logoCard()}</div></details>
     ${missWarn(missingClass(A.cls, A.year, A.term))}
+    ${attRangeCard()}
     ${exHtml}
     <p class="hint">শিক্ষার্থীর নামে চাপলে তার অগ্রগতি রিপোর্ট কার্ড খুলবে।</p>
     <div class="list">${list.map(({st, r}) => `<button class="mem tap" data-as-report="${st.id}">
@@ -3194,7 +3210,7 @@ function repHead(sub){
 function reportInner(st, year, term){
   const T = DB.teacher, r = termResult(st, year, term);
   const {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
-  const att = yearAttendance(st, year);
+  const att = yearAttendance(st, year, term);
   const others = only3() && term === 't3' ? [] : TERMS.filter(([t]) => termResult(st, year, t).done.length);
   const sub = [T.upazila && 'উপজেলা: ' + T.upazila, T.district && 'জেলা: ' + T.district].filter(Boolean).join(', ');
   const f1 = x => bn(Math.round(x * 10) / 10);
@@ -3213,7 +3229,7 @@ function reportInner(st, year, term){
         ? `<tr><td class="l">${esc(x.name)} (${bn(x.full)})</td><td${x.ab && !x.mx.s ? ' class="f"' : ''}>${x.ab && !x.mx.s ? 'অনুপস্থিত' : `${f1(x.c)}/${bn(x.mx.c)}`}</td><td${x.ab ? ' class="f"' : ''}>${x.mx.s ? (x.ab ? 'অনুপস্থিত' : `${f1(x.s)}/${bn(x.mx.s)}`) : '—'}</td><td>${f1(x.tot)}/${bn(x.full)}</td><td class="${x.grade==='F'?'f':''}">${x.grade}</td><td>${bn(x.gp.toFixed(2))}</td></tr>`
         : `<tr><td class="l">${esc(x.name)} (${bn(subjMax(st.cls, x.sid).c + subjMax(st.cls, x.sid).s)})</td><td colspan="5" style="color:#777">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
     </tbody></table>
-    <div class="sum"><span>মোট প্রাপ্ত নম্বর: <b>${f1(r.tot)}/${bn(r.full)}</b></span><span>শতকরা: <b>${bn(Math.round(r.pct))}%</b></span><span>গ্রেড: <b>${r.grade || '–'}</b></span><span>জিপিএ: <b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></span>${me ? `<span>মেধাক্রম: <b>${ordBn(me.pos)}</b> (${bn(ranked.length)} জনের মধ্যে)</span>` : ''}${att.pct !== null ? `<span>উপস্থিতি (${bn(year)}): <b>${bn(att.pct)}%</b> (${bn(att.p)} দিন)</span>` : ''}</div>
+    <div class="sum"><span>মোট প্রাপ্ত নম্বর: <b>${f1(r.tot)}/${bn(r.full)}</b></span><span>শতকরা: <b>${bn(Math.round(r.pct))}%</b></span><span>গ্রেড: <b>${r.grade || '–'}</b></span><span>জিপিএ: <b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></span>${me ? `<span>মেধাক্রম: <b>${ordBn(me.pos)}</b> (${bn(ranked.length)} জনের মধ্যে)</span>` : ''}${att.pct !== null ? `<span>উপস্থিতি${att.custom ? ` (${attRangeTxt(att)})` : ` (${bn(year)})`}: <b>${bn(att.pct)}%</b> (${bn(att.p)}/${bn(att.p + att.a)} দিন)</span>` : ''}</div>
     ${r.failed.length ? `<p class="f" style="margin:0 0 8px">উন্নতি প্রয়োজন: ${r.failed.map(x => esc(x.name)).join(', ')}</p>` : ''}
     ${others.length > 1 ? `<b>প্রান্তিকভিত্তিক অগ্রগতি (মোট নম্বর)</b><table class="m"><thead><tr><th class="l">বিষয়</th>${others.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
       ${studentSubjects(st).map(([sid, name]) => { const cells = others.map(([t]) => { const x = termResult(st, year, t).rows.find(y => y.sid === sid); return x && x.has ? f1(x.tot) : '—'; });
@@ -3229,7 +3245,7 @@ const REMARKS = ['অত্যন্ত ভালো ফলাফল, এভা�
 const GRADE_REMARK = {'A+':'অত্যন্ত ভালো ফলাফল, এভাবে চালিয়ে যাও।','A':'খুব ভালো করেছ, আরও চেষ্টা করলে আরও ভালো হবে।','A-':'ভালো করেছ, নিয়মিত অনুশীলন চালিয়ে যাও।','B':'ভালো, তবে পড়াশোনায় আরও মনোযোগী হতে হবে।','C':'চলনসই ফলাফল, নিয়মিত পড়াশোনা করতে হবে।','D':'উন্নতি প্রয়োজন, বাড়িতে বাড়তি যত্ন নিতে হবে।'};
 function autoRemark(st, year, term){
   const r = termResult(st, year, term); if (!r.done.length) return '';
-  const att = yearAttendance(st, year), parts = [];
+  const att = yearAttendance(st, year, term), parts = [];
   if (r.failed.length) parts.push(`${r.failed.map(x => x.name).join(', ')} বিষয়ে বিশেষ যত্ন ও নিয়মিত অনুশীলন প্রয়োজন।`);
   else parts.push(GRADE_REMARK[r.grade] || GRADE_REMARK.C);
   if (att.pct !== null && att.pct < 75) parts.push('নিয়মিত বিদ্যালয়ে উপস্থিত থাকতে হবে।');
@@ -3302,7 +3318,7 @@ const HALF_CORNER = p => `<svg class="cn ${p}" viewBox="0 0 40 40"><path d="M2 3
 function reportHalf(st, year, term){
   const T = DB.teacher, r = termResult(st, year, term), gpa = !!DB.repGpa;
   const {ranked} = classResults(st.cls, year, term), me = ranked.find(x => x.st.id === st.id);
-  const att = yearAttendance(st, year), f1 = x => bn(Math.round(x * 10) / 10);
+  const att = yearAttendance(st, year, term), f1 = x => bn(Math.round(x * 10) / 10);
   const sub = [T.upazila && 'উপজেলা: ' + T.upazila, T.district && 'জেলা: ' + T.district].filter(Boolean).join(', ');
   const remark = ((DB.remarks[year] || {})[term] || {})[st.id] || '', L = logoL(), Rt = logoR(), on = T.logoTop !== false;
   return `<div class="hr">${['tl','tr','bl','br'].map(HALF_CORNER).join('')}
@@ -3316,7 +3332,7 @@ function reportHalf(st, year, term){
         : `<tr><td class="l">${esc(x.name)} (${bn(subjMax(st.cls, x.sid).c + subjMax(st.cls, x.sid).s)})</td><td colspan="${gpa ? 5 : 4}" style="color:#888">নম্বর দেওয়া হয়নি</td></tr>`).join('')}
       </tbody></table>
       <div class="sd">
-        <div class="sm2"><div><span>মোট নম্বর</span><b>${f1(r.tot)}/${bn(r.full)}</b></div><div><span>শতকরা</span><b>${bn(Math.round(r.pct))}%</b></div><div><span>গ্রেড</span><b class="${r.grade === 'F' ? 'f' : ''}">${r.grade || '–'}</b></div>${gpa ? `<div><span>জিপিএ</span><b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></div>` : ''}${me ? `<div><span>মেধাক্রম</span><b>${ordBn(me.pos)}</b></div>` : ''}${att.pct !== null ? `<div><span>উপস্থিতি</span><b>${bn(att.pct)}%</b></div>` : ''}</div>
+        <div class="sm2"><div><span>মোট নম্বর</span><b>${f1(r.tot)}/${bn(r.full)}</b></div><div><span>শতকরা</span><b>${bn(Math.round(r.pct))}%</b></div><div><span>গ্রেড</span><b class="${r.grade === 'F' ? 'f' : ''}">${r.grade || '–'}</b></div>${gpa ? `<div><span>জিপিএ</span><b class="${r.gpa === 0 ? 'f' : ''}">${gpaTxt(r.gpa)}</b></div>` : ''}${me ? `<div><span>মেধাক্রম</span><b>${ordBn(me.pos)}</b></div>` : ''}${att.pct !== null ? `<div><span>উপস্থিতি (${bn(att.p)}/${bn(att.p + att.a)} দিন)</span><b>${bn(att.pct)}%</b></div>` : ''}</div>
         ${r.failed.length ? `<div class="fl">উন্নতি প্রয়োজন: ${r.failed.map(x => esc(x.name)).join(', ')}</div>` : ''}
         <div class="rmk"><b>শিক্ষকের মন্তব্য:</b> ${esc(remark)}</div>
       </div>
@@ -6744,6 +6760,11 @@ document.addEventListener('click', e => {
     UI.exclOpen = Object.assign(UI.exclOpen || {}, {as:true}); save(); return softRender(); }
   if (ds.asEmode) { missNotify(); DB.asEMode = ds.asEmode; UI.as.emode = ds.asEmode; save(); return render(); }
   if (ds.asStu) { missNotify(); UI.as.esid = ds.asStu; render(); const t = document.querySelector('.sbnav'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start'}); return; }
+  if (ds.asAtt !== undefined || 'asAttSet' in ds) { const A = UI.as, k = `${A.year}|${A.term}`; DB.attRange = DB.attRange || {};
+    let f, t; if ('asAttSet' in ds) { f = (document.getElementById('attFrom') || {}).value; t = (document.getElementById('attTo') || {}).value; if (!f || !t) return toast('দুটি তারিখই দিন'); if (f > t) return toast('শুরুর তারিখ শেষ তারিখের পরে হতে পারে না'); }
+    else [f, t] = ds.asAtt.split('|');
+    if (!f || (f === A.year + '-01-01' && t === A.year + '-12-31')) delete DB.attRange[k]; else DB.attRange[k] = {from:f, to:t};
+    UI.exclOpen = Object.assign(UI.exclOpen || {}, {att:true}); save(); render(); return toast(f ? `উপস্থিতি গোনা হবে ${dFmt(f)} থেকে ${dFmt(t)} পর্যন্ত` : 'উপস্থিতি গোনা হবে পুরো বছর'); }
   if ('asGpa' in ds) { DB.repGpa = !DB.repGpa; save(); return render(); }
   if (ds.asPp) { DB.repPP = +ds.asPp; save(); return render(); }
   if ('asPrintAll' in ds) { const mc = missingClass(UI.as.cls, UI.as.year, UI.as.term); if (mc.length) toast(`⚠ ${bn(mc.length)} জনের কিছু ঘর ফাঁকা, ০ ধরা হয়েছে: ${mc.slice(0, 3).map(x => x.st.name + ' (' + x.subs.join(', ') + ')').join('; ')}${mc.length > 3 ? ' …' : ''}`, 6000); const {ranked} = classResults(UI.as.cls, UI.as.year, UI.as.term); const list = ranked.slice().sort((a, b) => rollNum(a.st) - rollNum(b.st)).map(x => x.st);
