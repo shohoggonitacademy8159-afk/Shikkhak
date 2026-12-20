@@ -317,6 +317,7 @@ img.ma{object-fit:cover;background:#E8EEF5}
 .mmslide .big{font-size:clamp(40px,13vmin,140px);text-align:center;line-height:1.1}.mmslide ul{margin:0;padding-left:1.2em;font-size:clamp(17px,3.8vmin,40px);line-height:1.5}.mmslide img{max-width:100%;max-height:45vh;object-fit:contain;align-self:center;border-radius:8px}
 .mmframe{width:100%;height:100%;max-width:1200px;border:0;border-radius:10px;background:#000}
 .mmnav{display:flex;gap:12px;padding:10px 12px 14px;justify-content:center}.mmnav button{flex:1;max-width:260px;min-height:50px;border:0;border-radius:12px;background:#7C4DCC;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.mmnav button[disabled]{opacity:.35}
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 18px;box-sizing:border-box;background:#fff}.gbox{max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center}.gic{width:72px;height:72px;border-radius:22px;background:#1E7F4F;color:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto}.gic svg{width:38px;height:38px}
 .mmhint{text-align:center;font-size:12.5px;color:#AFC0DD;padding:0 12px 10px}
 .mmstat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0}.mmrow{display:flex;align-items:center;gap:6px}.mmrow .mem{border-top:0}
 .mmic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}.mmplay{flex:none;color:#7C4DCC;font-weight:700;font-size:13px}
@@ -472,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.29';
+const WEB_VERSION = '10.30';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1181,7 +1182,7 @@ let REG_BUSY = false;
 async function regPing(force){
   if (!cloudOn() || REG_BUSY || !navigator.onLine) return;
   let last = 0; try { last = +localStorage.getItem('shikkhok_reg_at') || 0; } catch(e) {}
-  if (!force && Date.now() - last < 3 * 3600 * 1000 && !blockState()) return;
+  if (!force && Date.now() - last < 3600 * 1000 && !blockState()) return;
   REG_BUSY = true;
   try {
     const uid = CLOUD.uid, dev = devId();
@@ -1198,6 +1199,7 @@ async function regPing(force){
     const maxD = +(K.maxDevices || C.maxDevices || 0), order = Object.entries(devs).sort((a, b) => (a[1].first || 0) - (b[1].first || 0)).map(x => x[0]);
     let block = null;
     if (K.blocked) block = {kind:'blocked', msg:K.note || ''};
+    else if (C.allOff && !K.exempt) block = {kind:'alloff'};
     else if (pending) block = {kind:'pending'};
     else if (maxD && order.indexOf(dev) >= maxD) block = {kind:'devices', max:maxD};
     if (block) { try { await fsReq('registry?pageSize=1'); block = null; } catch(e) {} } /* the admin is never locked out */
@@ -1233,7 +1235,7 @@ function blockPaint(){
   let el = document.getElementById('blockOv'); const b = cloudOn() ? blockState() : null;
   if (!b) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'blockOv'; el.setAttribute('role', 'alertdialog'); document.body.appendChild(el); }
-  const T = {blocked:['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'কর্তৃপক্ষ এই অ্যাকাউন্টে অ্যাপ ব্যবহার বন্ধ রেখেছেন।'], pending:['অনুমোদনের অপেক্ষায়', 'নতুন অ্যাকাউন্ট চালু হতে কর্তৃপক্ষের অনুমোদন লাগবে। অনুমোদন পেলে নিজে থেকে চালু হবে।'], devices:['ডিভাইসের সীমা পূর্ণ', `এই অ্যাকাউন্টে সর্বোচ্চ ${bn(b.max || 1)}টি ফোনে অ্যাপ চালানো যায়।`]}[b.kind] || ['ব্যবহার বন্ধ', ''];
+  const T = {blocked:['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'কর্তৃপক্ষ এই অ্যাকাউন্টে অ্যাপ ব্যবহার বন্ধ রেখেছেন।'], pending:['অনুমোদনের অপেক্ষায়', 'নতুন অ্যাকাউন্ট চালু হতে কর্তৃপক্ষের অনুমোদন লাগবে। অনুমোদন পেলে নিজে থেকে চালু হবে।'], alloff:['অ্যাপ সাময়িকভাবে বন্ধ', 'কর্তৃপক্ষ এখন সবার জন্য অ্যাপের ব্যবহার বন্ধ রেখেছেন। চালু হলে "আবার যাচাই করুন" চাপলেই খুলবে। আপনার সব তথ্য নিরাপদে আছে।'], devices:['ডিভাইসের সীমা পূর্ণ', `এই অ্যাকাউন্টে সর্বোচ্চ ${bn(b.max || 1)}টি ফোনে অ্যাপ চালানো যায়।`]}[b.kind] || ['ব্যবহার বন্ধ', ''];
   el.innerHTML = `<div class="blkbox"><div style="font-size:44px">🔒</div><h2 style="font-size:20px;margin:6px 0">${T[0]}</h2><p class="t2" style="font-size:14px;line-height:1.7">${T[1]}${b.msg ? '<br>' + esc(b.msg) : ''}${b.cmsg ? '<br>' + esc(b.cmsg) : ''}</p>
     ${b.contact ? `<p style="font-size:14px;margin-top:6px">যোগাযোগ: <b>${esc(b.contact)}</b></p>` : ''}<p class="t2" style="font-size:12.5px;margin-top:6px">${esc(CLOUD.email || '')}</p>
     ${waDigits(appCfg().whatsapp) ? `<a class="btn big full" href="https://wa.me/${waDigits(appCfg().whatsapp)}" target="_blank" rel="noopener" style="margin-top:10px;border-color:#25D366;color:#128C4A">হোয়াটসঅ্যাপে যোগাযোগ</a>` : ''}<button class="btn big solid full" id="blkRetry" style="margin-top:12px">আবার যাচাই করুন</button><button class="btn big full" id="blkOut" style="margin-top:8px">লগআউট</button></div>`;
@@ -1242,6 +1244,7 @@ function blockPaint(){
 }
 setTimeout(() => { blockPaint(); regPing(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') regPing(); });
+window.addEventListener('online', () => { if (!cloudOn()) render(); }); window.addEventListener('offline', () => { if (!cloudOn()) render(); });
 /* ---- admin panel ---- */
 async function admCheck(){
   if (!cloudOn() || UI.isAdmin || Date.now() - (UI.admAt || 0) < 15000) return;
@@ -1272,6 +1275,9 @@ function adminView(){
   return head + `<div class="sec" style="padding-top:16px">
     <div class="elgrid" style="grid-template-columns:repeat(3,1fr)">${box('মোট অ্যাকাউন্ট', all.length, '#1F4E8C', '#EEF3F8')}${box('৭ দিনে সক্রিয়', a7, '#17663F', '#E8F5EE')}${box('৩০ দিনে সক্রিয়', a30, '#17663F', '#E8F5EE')}
       ${box('মোট ফোন/ডিভাইস', devN, '#1F4E8C', '#EEF3F8')}${box('অপেক্ষমাণ', pend, '#7A4A00', '#FFF6E5')}${box('বন্ধ', blk, '#B42318', '#FDE8E6')}</div>
+    <div class="card" style="gap:10px;border-color:${C.allOff ? '#B42318' : '#D3E4D9'}"><b style="font-size:15px">সবার জন্য অ্যাপ</b>
+      <span class="t2" style="font-size:13px">${C.allOff ? '⛔ এখন সবার জন্য বন্ধ আছে (আপনার অ্যাকাউন্ট আর "ছাড় দিন" দেওয়া অ্যাকাউন্ট ছাড়া)।' : '✓ সবার জন্য চালু আছে।'} বদলালে প্রতিটি ফোনে তা কার্যকর হয় পরের বার ইন্টারনেট পেলে (সাধারণত এক ঘণ্টার মধ্যে, অ্যাপ খুললে সাথে সাথে)।</span>
+      <button class="btn big ${C.allOff ? 'solid' : 'danger'}" data-adm-alloff>${C.allOff ? '✓ সবার জন্য আবার চালু করুন' : '⛔ সবার জন্য অ্যাপ বন্ধ করুন'}</button></div>
     <div class="card" style="gap:10px"><b style="font-size:15px">সাধারণ নিয়ন্ত্রণ</b>
       <button class="tgchk${C.allowNew === false ? '' : ' on'}" data-adm-new><span class="pschk${C.allowNew === false ? '' : ' on'}" aria-hidden="true">${C.allowNew === false ? '' : '✓'}</span><span class="grow"><b>নতুন অ্যাকাউন্ট নিজে থেকে চালু হবে</b><span class="t2" style="font-size:12px">টিক তুলে দিলে নতুন অ্যাকাউন্ট আপনার অনুমোদন ছাড়া চলবে না</span></span></button>
       <div class="row2"><div class="field"><label for="admMaxD">প্রতি অ্যাকাউন্টে সর্বোচ্চ ফোন (০ = সীমা নেই)</label><input id="admMaxD" inputmode="numeric" maxlength="2" value="${bn(C.maxDevices || 0)}"></div><div class="field"><label for="admContact">যোগাযোগের নম্বর/ইমেইল</label><input id="admContact" maxlength="60" value="${esc(C.contact || '')}"></div></div>
@@ -1286,7 +1292,7 @@ function adminView(){
         <span class="t2">${esc(r.school || '(বিদ্যালয়ের নাম নেই)')}${r.emis ? ' · ' + esc(bn(r.emis)) : ''}</span>
         <span class="t2">${esc([r.name, r.designation].filter(Boolean).join(', '))}${r.upazila || r.district ? ' · ' + esc([r.upazila, r.district].filter(Boolean).join(', ')) : ''}</span>
         <span class="t2">ফোন ${bn(dn)}টি${k.maxDevices ? ` (সীমা ${bn(k.maxDevices)})` : ''} · শিক্ষার্থী ${bn(r.students || 0)} · সংস্করণ ${esc(bn(r.ver || ''))} · শেষ ব্যবহার ${ago(r.last)}</span>
-        <div class="row2" style="margin-top:6px">${s === 'pending' ? `<button class="btn solid" data-adm-ok="${r.id}">অনুমোদন দিন</button>` : `<button class="btn ${s === 'blocked' ? 'solid' : 'danger'}" data-adm-blk="${r.id}">${s === 'blocked' ? 'চালু করুন' : 'বন্ধ করুন'}</button>`}<button class="btn" data-adm-dev="${r.id}">ফোনের সীমা</button></div></div>`; }).join('') || '<div class="card empty"><p class="t2">কিছু পাওয়া যায়নি।</p></div>'}</div>
+        <div class="row2" style="margin-top:6px">${s === 'pending' ? `<button class="btn solid" data-adm-ok="${r.id}">অনুমোদন দিন</button>` : `<button class="btn ${s === 'blocked' ? 'solid' : 'danger'}" data-adm-blk="${r.id}">${s === 'blocked' ? 'চালু করুন' : 'বন্ধ করুন'}</button>`}<button class="btn" data-adm-dev="${r.id}">ফোনের সীমা</button></div>${C.allOff ? `<button class="tgchk${k.exempt ? ' on' : ''}" data-adm-ex="${r.id}" role="checkbox" aria-checked="${!!k.exempt}" style="margin-top:4px"><span class="pschk${k.exempt ? ' on' : ''}" aria-hidden="true">${k.exempt ? '✓' : ''}</span><span class="grow"><b>বন্ধের সময়ও ছাড় দিন</b></span></button>` : ''}</div>`; }).join('') || '<div class="card empty"><p class="t2">কিছু পাওয়া যায়নি।</p></div>'}</div>
     <button class="btn big full" data-adm-print>${ic('doc', 18)} ব্যবহারকারীর তালিকা প্রিন্ট / PDF</button>
     <p class="hint">শুধু অনলাইনে লগইন করা অ্যাকাউন্টগুলো এখানে গোনা হয়। লগইন না করে অ্যাপ চালালে তা এখানে আসে না এবং বন্ধ করা যায় না। শেষ হালনাগাদ: ${esc(bkWhen(A.at))}</p></div>`;
 }
@@ -1297,8 +1303,11 @@ function admClick(ds){
   if (ds.admF) { A.f = ds.admF; return render(); }
   if ('admNew' in ds) { A.cfg.allowNew = A.cfg.allowNew === false; return render(); }
   if ('admCfg' in ds) { const g = id => (document.getElementById(id) || {}).value || ''; const c = {allowNew:A.cfg.allowNew !== false, maxDevices:Math.max(0, parseInt(toEn(g('admMaxD'))) || 0), contact:g('admContact').trim(), message:g('admMsg').trim(), whatsapp:toEn(g('admWa')).replace(/[^\d+]/g, ''), waName:g('admWaN').trim()};
-    return fsPatch('config/app', c).then(() => { A.cfg = c; cfgStore(c); toast('সাধারণ নিয়ন্ত্রণ সংরক্ষিত হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন')); }
+    return fsPatch('config/app', c).then(() => { A.cfg = Object.assign(A.cfg || {}, c); cfgStore(A.cfg); toast('সাধারণ নিয়ন্ত্রণ সংরক্ষিত হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন')); }
   if (ds.admOk) return admSetCtl(ds.admOk, {approved:true, blocked:false});
+  if (ds.admEx) { const k = A.ctl[ds.admEx] || {}; return admSetCtl(ds.admEx, {exempt:!k.exempt}); }
+  if ('admAlloff' in ds) { const on = !A.cfg.allOff, go = () => fsPatch('config/app', {allOff:on}).then(() => { A.cfg.allOff = on; toast(on ? 'সবার জন্য অ্যাপ বন্ধ করা হয়েছে' : 'সবার জন্য অ্যাপ আবার চালু হয়েছে'); render(); }, () => toast('সংরক্ষণ হয়নি — অনুমতি বা ইন্টারনেট দেখুন'));
+    return on ? confirmSheet('সবার জন্য অ্যাপ বন্ধ করবেন?', 'আপনার অ্যাকাউন্ট ছাড়া সবার ফোনে অ্যাপ বন্ধ হয়ে যাবে (পরের বার ইন্টারনেট পেলে)। কারো তথ্য মুছবে না; আবার চালু করলে সব আগের মতো চলবে।', 'বন্ধ করুন', go) : go(); }
   if (ds.admBlk) { const k = A.ctl[ds.admBlk] || {}, r = A.reg.find(x => x.id === ds.admBlk) || {};
     if (k.blocked) return admSetCtl(ds.admBlk, {blocked:false, approved:true});
     return confirmSheet('এই অ্যাকাউন্ট বন্ধ করবেন?', `${esc(r.email || '')} — এই অ্যাকাউন্টের সব ফোনে অ্যাপ বন্ধ হয়ে যাবে (পরের বার ইন্টারনেট পেলে)। তথ্য মুছবে না; পরে আবার চালু করা যায়।`, 'বন্ধ করুন', () => admSetCtl(ds.admBlk, {blocked:true})); }
@@ -1331,7 +1340,7 @@ async function afterLogin(){
   await baseClear(); cloudPoll(); UI.isAdmin = undefined; regPing(true);
   let m = null; try { m = await fsGetDoc('meta'); } catch(e) {}
   const localEmpty = FRESH || (!activeStudents().length && DB.teachers.length <= 1 && !DB.plans.length);
-  if (!m) { cloudSync(true); return toast('লগইন হয়েছে — এই ফোনের তথ্য অনলাইনে রাখা হচ্ছে'); }
+  if (!m) { cloudSync(true); if (FRESH || !(DB.teacher || {}).school) { FRESH = false; setTimeout(setupSheet, 400); return; } return toast('লগইন হয়েছে — এই ফোনের তথ্য অনলাইনে রাখা হচ্ছে'); }
   if (localEmpty) return cloudRestore(false);
   const M = metaInfo(m);
   openSheet(`<h2 style="font-size:18px">দুই জায়গাতেই তথ্য আছে</h2>
@@ -1354,6 +1363,7 @@ function meDropSeeded(rids){
 }
 /* ask once per phone who is using it (or again when that teacher was deleted) */
 function meCheck(){
+  if (!cloudOn()) return;
   if (!DB.teachers || !DB.teachers.length) return;
   let id = null; try { id = localStorage.getItem(ME_KEY); } catch(e) {}
   if (meId()) { const asked = (() => { try { return localStorage.getItem('shikkhok_me_asked'); } catch(e) { return '1'; } })(); if (asked || DB.teachers.length < 2) return; }
@@ -6668,7 +6678,22 @@ function bindParentSms(){
 
 const TOP = NAV.map(n => n[0]);
 const ROUTE_ALIAS = {'student-profile':'students'};
+/* login / registration is required to use the app: without an online account only this page shows */
+function gateView(){
+  const off = typeof navigator !== 'undefined' && navigator.onLine === false;
+  return `<div class="gate"><div class="gbox">
+    <span class="gic">${S(P.school || P.home)}</span>
+    <h1 style="margin:6px 0 2px;font-size:26px">প্রাথমিক শিক্ষক অ্যাপ</h1>
+    <p class="t2" style="font-size:14.5px;line-height:1.7;margin:0 0 6px">অ্যাপ ব্যবহার করতে ইমেইল দিয়ে অ্যাকাউন্ট খুলুন বা লগইন করুন। আপনার বিদ্যালয়ের সব তথ্য ছবিসহ অনলাইনে নিরাপদে জমা থাকবে; ফোন বদলালেও একই ইমেইলে লগইন করলে সব ফিরে আসবে।</p>
+    ${off ? '<div class="warnbox" style="text-align:left"><span>ইন্টারনেট সংযোগ নেই — লগইন বা অ্যাকাউন্ট খুলতে ইন্টারনেট চালু করুন।</span></div>' : ''}
+    <button class="btn solid big full" data-cl-auth="up">নতুন অ্যাকাউন্ট খুলুন</button>
+    <button class="btn big full" data-cl-auth="in">আগে অ্যাকাউন্ট আছে? লগইন</button>
+    ${(() => { const d = waDigits(appCfg().whatsapp); return d ? `<a class="btn full" href="https://wa.me/${d}" target="_blank" rel="noopener" style="border-color:#25D366;color:#128C4A">সাহায্য দরকার? হোয়াটসঅ্যাপ</a>` : ''; })()}
+    <p class="hint" style="margin:4px 0 0">একই বিদ্যালয়ের শিক্ষকরা একই ইমেইল-পাসওয়ার্ডে নিজ নিজ ফোনে লগইন করলে সবার ফোনে একই তথ্য থাকবে।</p>
+  </div></div>`;
+}
 function render(){
+  if (!cloudOn()) { $app.classList.add('inner'); $nav.style.display = 'none'; $app.innerHTML = gateView(); return; }
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
   if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
@@ -7097,7 +7122,7 @@ applyClasses();
 render();
 setTimeout(takeCameraResult, 800);
 setTimeout(() => { if (!FRESH) meCheck(); }, 2500);
-if (FRESH && !cloudOn()) setTimeout(bkWelcomeSheet, 600);
+/* a fresh install now starts at the login / registration page (gateView) */
 if (cloudOn()) setTimeout(() => cloudSync(), 5000);
 else if (bkOk()) setTimeout(() => flushBackup(true), 4000);
 if (BR) setTimeout(() => checkUpdate(false), 1500);
