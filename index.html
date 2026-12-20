@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.30';
+const WEB_VERSION = '10.31';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1531,10 +1531,7 @@ function home(){
         return `<button class="stat" data-go="teachers" style="background:#E8F5EE;border:0;text-align:left"><span style="font-size:13px;color:#2F4A3B">শিক্ষক</span><span class="n">${bn(T)}<span> জন</span></span><span style="font-size:12px;color:#17663F;font-weight:600">${!T?'+ নাম যোগ করুন':tToday.n?`আজ উপস্থিত ${bn(tToday.p)}/${bn(T)}`:'আজ হাজিরা নেওয়া হয়নি'}</span></button>
         <button class="stat" data-go="students" style="background:#E9EFF8;border:0;text-align:left"><span style="font-size:13px;color:#2C3F5E">শিক্ষার্থী</span><span class="n">${bn(St)}<span> জন</span></span><span style="font-size:12px;color:#1F3A68;font-weight:600">${!St?'+ নাম যোগ করুন':sToday.n?`আজ উপস্থিত ${bn(sToday.p)}/${bn(sToday.n)}`:`ছেলে ${bn(boys)} · মেয়ে ${bn(girls)}`}</span></button>`; })()}
     </div>
-    <div class="ticker"><b>${ic('mega',16)} নোটিশ</b><div class="tkw"><div class="tk">
-      <span>বার্ষিক পরীক্ষার সময়সূচি প্রকাশিত হয়েছে</span><span>১৬ ডিসেম্বর বিজয় দিবস — বিদ্যালয় বন্ধ থাকবে</span><span>উপবৃত্তির তথ্য হালনাগাদের শেষ তারিখ শীঘ্রই</span>
-      <span aria-hidden="true">বার্ষিক পরীক্ষার সময়সূচি প্রকাশিত হয়েছে</span><span aria-hidden="true">১৬ ডিসেম্বর বিজয় দিবস — বিদ্যালয় বন্ধ থাকবে</span><span aria-hidden="true">উপবৃত্তির তথ্য হালনাগাদের শেষ তারিখ শীঘ্রই</span>
-    </div></div></div>
+    <div class="ticker"><b>${ic('mega',16)} নোটিশ</b><div class="tkw"><div class="tk" style="animation-duration:${Math.max(18, Math.round(tickerItems().join('').length * 0.22))}s">${(() => { const it = tickerItems(); return it.map(x => `<span>${esc(x)}</span>`).join('') + it.map(x => `<span aria-hidden="true">${esc(x)}</span>`).join(''); })()}</div></div></div>
   </section>
   ${(() => { const t = todayISO(), x = holidayOf(t), nx = nextHoliday(addDays(t, 1));
     return `<section class="sec" style="padding-top:14px;padding-bottom:0"><button class="holline${x ? ' on' : ''}" data-go="holidays">${ic('leave', 18)}<span class="grow">${x ? `<b>আজ ছুটি:</b> ${esc(x.name)}` : '<b>আজ বিদ্যালয় খোলা</b>'}${nx ? `<small>পরবর্তী ছুটি: ${esc(nx.name)} — ${holSpan(nx)}</small>` : ''}</span>${ic('chev', 18)}</button></section>`; })()}
@@ -5440,6 +5437,20 @@ function workDays(ym){
   const [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate(), t = todayISO(); let n = 0, h = 0;
   for (let d = 1; d <= last; d++) { const iso = `${ym}-${String(d).padStart(2, '0')}`; if (iso > t) break; if (isHoliday(iso) && !hasAttData(iso)) h++; else n++; }
   return {work:n, hol:h};
+}
+/* home notice bar: always the coming holidays, worked out from the holiday list */
+function tickerItems(){
+  const t = todayISO(), out = [], H = holData(), dd = d => Math.round((new Date(d) - new Date(t)) / 864e5);
+  const today = holidayOf(t);
+  if (today) { let o = addDays(t, 1); for (let k = 0; k < 60 && holidayOf(o); k++) o = addDays(o, 1);
+    out.push(`আজ ছুটি: ${today.name}${o !== addDays(t, 1) || today.kind !== 'weekly' ? ` — বিদ্যালয় খুলবে ${dFmt(o)} (${WD_BN[wdOf(o)]})` : ''}`); }
+  const inBreak = !!(today && today.kind !== 'weekly');
+  const nx = H.list.filter(h => h.from > t).sort((a, b) => a.from.localeCompare(b.from)).slice(0, 2);
+  nx.forEach((h, k) => { const n = dd(h.from); out.push(`${k ? 'এরপরের ছুটি' : 'পরের ছুটি'}: ${h.name} — ${holSpan(h)}${h.from !== h.to ? ` (${bn(holCount(h))} কর্মদিবস)` : ''} · ${n === 1 ? 'আগামীকাল' : 'আর ' + bn(n) + ' দিন বাকি'}`); });
+  let w = addDays(t, 1); for (let k = 0; k < 8 && !(H.weekly.includes(wdOf(w)) && !H.open.includes(w)); k++) w = addDays(w, 1);
+  if (!inBreak && H.weekly.length && H.weekly.includes(wdOf(w)) && (holidayOf(w) || {}).kind === 'weekly') out.push(`সাপ্তাহিক ছুটি: ${WD_BN[wdOf(w)]}, ${dFmt(w)}`);
+  if (!nx.length) out.push('ছুটির তালিকায় সামনের কোনো ছুটি নেই — “ছুটি ও আবেদন” থেকে তালিকা হালনাগাদ করুন');
+  return out;
 }
 function nextHoliday(from){
   const H = holData(), t = from || todayISO();
