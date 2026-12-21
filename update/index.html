@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.32';
+const WEB_VERSION = '10.33';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -495,6 +495,7 @@ window.onUpdateStatus = function(raw){
     if (UPD.state === 'error') toast('আপডেট খোঁজা যায়নি');
   }
   if (UPD.state === 'web' || UPD.state === 'apk') updDismissed = false;
+  if (UPD.state === 'web' || (UPD.state === 'apk' && UPD.webSaved)) { UPD_AUTO = true; setTimeout(updAutoApply, 300); }
   drawUpdBar();
   const line = document.getElementById('updLine');
   if (line) line.textContent = UPD_TEXT[UPD.state] || '';
@@ -512,7 +513,31 @@ function drawUpdBar(){
     <button class="x" data-upd-dismiss aria-label="পরে">${ic('x',18)}</button>
   </div>`;
 }
-function checkUpdate(manual){ if (BR) try { BR.checkUpdate(!!manual); } catch(e) {} }
+function checkUpdate(manual){ if (BR) try { UPD_AT = Date.now(); BR.checkUpdate(!!manual); } catch(e) {} }
+/* v10.33: ছোট আপডেট নিজে থেকেই চালু হয় — অ্যাপ খোলার সময় বা অ্যাপে ফিরে এলে, কেউ কিছু লিখতে থাকলে নয় */
+let UPD_AT = 0, UPD_AUTO = false, UPD_APPLIED = false, UPD_RESUME = 0;
+const T0 = Date.now();
+function updSafe(){
+  const a = document.activeElement, sh = document.getElementById('sheet');
+  return document.visibilityState === 'visible' && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !(sh && sh.classList.contains('open'));
+}
+function updAutoApply(){
+  if (!BR || !UPD_AUTO || UPD_APPLIED || !updSafe()) return;
+  if (Date.now() - T0 > 20000 && Date.now() - UPD_RESUME > 4000) return; /* মাঝপথে কাজ চলার সময় হঠাৎ বদলাবে না */
+  UPD_APPLIED = true;
+  try { localStorage.setItem('shikkhok_upd_auto', UPD.version || '1'); } catch(e) {}
+  try { save(); } catch(e) {}
+  try { BR.applyUpdate(); } catch(e) { UPD_APPLIED = false; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !BR) return;
+  UPD_RESUME = Date.now();
+  if (UPD_AUTO) return setTimeout(updAutoApply, 600);
+  if (Date.now() - UPD_AT > 30 * 60 * 1000) checkUpdate(false);
+});
+setInterval(() => { if (BR && !UPD_AUTO && document.visibilityState === 'visible' && Date.now() - UPD_AT > 60 * 60 * 1000) checkUpdate(false); }, 5 * 60 * 1000);
+setTimeout(() => { let v = ''; try { v = localStorage.getItem('shikkhok_upd_auto') || ''; localStorage.removeItem('shikkhok_upd_auto'); } catch(e) {}
+  if (v) toast(`অ্যাপ নিজে থেকে নতুন সংস্করণে (${bn(WEB_VERSION)}) হালনাগাদ হয়েছে`, 4000); }, 1200);
 
 /* ---------- photos (kept apart from the main data; not in the text backup) ---------- */
 const PHOTO_KEY = 'shikkhok_photos_v1';
