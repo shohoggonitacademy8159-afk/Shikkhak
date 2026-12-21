@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.33';
+const WEB_VERSION = '10.34';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -6209,6 +6209,13 @@ const CM_RULES = [
   ['ঘুরে ঘুরে পড়ান','পেছনের বেঞ্চসহ সবার কাছে যান, সবার দিকে তাকান।'],
   ['প্রশংসা প্রকাশ্যে, সংশোধন একান্তে','কাউকে সবার সামনে লজ্জা দেবেন না।']
 ];
+const CM_DEMO_RULES = ['সময়মতো ক্লাসে আসি।','ক্লাসে ঢুকে সালাম বা শুভেচ্ছা জানাই।','কথা বলতে চাইলে হাত তুলি।','অন্যের কথা মনোযোগ দিয়ে শুনি।','শিক্ষকের সংকেত পেলেই চুপ হয়ে যাই।','সবার সাথে ভালো ব্যবহার করি, কাউকে আঘাত করি না।','নিজের বই-খাতা গুছিয়ে রাখি, অন্যের জিনিস না বলে নিই না।','শ্রেণিকক্ষ পরিষ্কার রাখি, ময়লা ঝুড়িতে ফেলি।','বাড়ির কাজ সময়মতো করে আনি।','বাইরে যেতে হলে অনুমতি নিয়ে যাই।'];
+const cmRules = () => (DB.cmRules && DB.cmRules.length) ? DB.cmRules : CM_DEMO_RULES;
+function cmRulesSheet(){
+  openSheet(`<h2 style="font-size:18px;margin-bottom:4px">শ্রেণির নিয়ম বদলান</h2><p class="hint" style="margin-bottom:10px">প্রতি লাইনে একটি নিয়ম। ইতিবাচক ভাষায় লিখুন ("দৌড়াবে না" না লিখে "ধীরে হাঁটি")। ৫–১০টি নিয়মই যথেষ্ট।</p>
+    <textarea id="cmRuleTx" rows="11" style="width:100%;font-size:15px;line-height:1.6;padding:10px;border:1.5px solid #CBD5E1;border-radius:12px">${esc(cmRules().join('\n'))}</textarea>
+    <div class="row2" style="margin-top:10px"><button class="btn" data-cm-rdemo>নমুনায় ফেরত যান</button><button class="btn solid" data-cm-rsave>সংরক্ষণ</button></div>`);
+}
 const CM_STEPS = [
   {k:'pre', t:'ক্লাসের আগে: প্রস্তুতি', m:'আগের দিন', c:'#475569',
     d:['আজকের শিখনফল এক বাক্যে ঠিক করুন: "আজ শিশুরা … পারবে।"','উপকরণ গুছিয়ে নিন: ছবি, কার্ড, চক, ডাস্টার, পাঠ্যবই।','দুর্বল শিক্ষার্থীর জন্য সহজ কাজ আর আগে শেষ করাদের জন্য বাড়তি কাজ ভেবে রাখুন।','ঘণ্টা পড়ার সাথে সাথে ক্লাসে পৌঁছান।'],
@@ -6281,6 +6288,10 @@ function cmView(){
     body = `<div class="card" style="gap:10px"><b style="font-size:16px">৫টি সোনালি নিয়ম</b>${CM_RULES.map(([a, b], i) => `<div class="cmrule"><b class="n">${bn(i + 1)}</b><div><b>${esc(a)}</b><div class="hint" style="font-size:13px">${esc(b)}</div></div></div>`).join('')}</div>
     <div class="card" style="gap:8px"><b style="font-size:16px">৪০ মিনিটের ক্লাসের সময় ভাগ</b><div class="cmbar">${seg.map(s => { const n = +toEn(s.m.split(' ')[0]); return `<span style="flex:${n};background:${s.c}" title="${esc(s.t)}">${bn(n)}′</span>`; }).join('')}</div>
       <div class="hint" style="font-size:12.5px;line-height:1.7">${seg.map(s => `<span style="color:${s.c};font-weight:700">■</span> ${esc(s.t)} ${esc(s.m)}`).join(' &nbsp; ')}</div><p class="hint" style="margin:0">৩৫ বা ৪৫ মিনিটের ক্লাসে "শিক্ষার্থীর কাজ" অংশ কমিয়ে বা বাড়িয়ে নিন।</p></div>
+    <div class="card" style="gap:8px;border-color:#FCD34D;background:#FFFBEB"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">আমাদের শ্রেণির নিয়ম</b><span class="hint">${DB.cmRules && DB.cmRules.length ? 'আপনার নিজের' : 'নমুনা'}</span></div>
+      <ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:5px;font-size:15px;line-height:1.5">${cmRules().map(r => `<li>${esc(r)}</li>`).join('')}</ol>
+      <p class="hint" style="margin:0">বছরের শুরুতে শিশুদের সাথে আলোচনা করে নিয়মগুলো ঠিক করুন, তারপর পোস্টার প্রিন্ট করে দেয়ালে টাঙান।</p>
+      <div class="row2"><button class="btn" data-cm-redit>${ic('edit', 18)} নিজের মতো বদলান</button><button class="btn solid" data-cm-print="rules">${ic('pdf', 18)} পোস্টার প্রিন্ট</button></div></div>
     <p class="hint" style="margin:2px 2px 0">প্রতিটি ধাপে চাপ দিলে করণীয় খুলবে।</p>
     ${CM_STEPS.map((s, i) => cmStepCard(s, i, i === 1)).join('')}
     <button class="btn full" data-cm-print="guide">${ic('pdf', 18)} পুরো নির্দেশিকা প্রিন্ট / PDF</button>`;
@@ -6303,6 +6314,11 @@ function cmView(){
 function cmDoc(kind){
   const T = DB.teacher, h = t => `<div class="hd"><div class="s">${esc(T.school || '')}</div><div class="t">${t}</div></div>`;
   let b = '';
+  if (kind === 'rules') return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>শ্রেণির নিয়ম</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>@page{size:A4;margin:10mm}body{margin:0;font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000}
+    .pg{border:4px double #000;outline:1.5px solid #000;outline-offset:-10px;border-radius:14px;min-height:268mm;box-sizing:border-box;padding:14mm 14mm 10mm;display:flex;flex-direction:column}.s{text-align:center;font-size:18px;font-weight:700}.t{text-align:center;font-size:36px;font-weight:700;margin:6px 0 2px}.c{text-align:center;font-size:16px;margin-bottom:14px}
+    ol{margin:0;padding:0;list-style:none;counter-reset:r;display:flex;flex-direction:column;gap:9px;flex:1;justify-content:center}li{counter-increment:r;display:flex;align-items:center;gap:14px;font-size:24px;line-height:1.35;border:1.5px solid #000;border-radius:12px;padding:8px 14px}li:before{content:counter(r,bengali);flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #000;display:grid;place-items:center;font-weight:700;font-size:22px}
+    .f{text-align:center;font-size:16px;margin-top:12px;font-weight:600}</style></head><body><div class="pg"><div class="s">${esc(T.school || '')}</div><div class="t">আমাদের শ্রেণির নিয়ম</div><div class="c">শ্রেণি: ..................................</div>
+    <ol>${cmRules().map(r => `<li>${esc(r)}</li>`).join('')}</ol><div class="f">আমরা সবাই মিলে নিয়মগুলো মেনে চলব।</div></div></body></html>`;
   if (kind === 'check') b = h('শ্রেণিকক্ষ ব্যবস্থাপনা: শিক্ষকের দৈনিক চেকলিস্ট') + CM_CHECK.map(([g, items]) => `<h3>${esc(g)}</h3>${items.map(([, l]) => `<div class="ck"><span class="b"></span>${esc(l)}</div>`).join('')}`).join('') + `<h3>৫টি সোনালি নিয়ম</h3><ol>${CM_RULES.map(([a, x]) => `<li><b>${esc(a)}</b> — ${esc(x)}</li>`).join('')}</ol>`;
   else if (kind === 'solve') b = h('শ্রেণিকক্ষের সাধারণ সমস্যা ও সমাধান') + CM_SOLVE.map(p => `<div class="bx"><h3>${esc(p.t)}</h3><p><b>সাথে সাথে:</b></p><ul>${cmLi(p.now)}</ul><p><b>দীর্ঘমেয়াদে:</b></p><ul>${cmLi(p.long)}</ul>${p.no.length ? `<p><b>যা করবেন না:</b> ${p.no.map(esc).join('; ')}</p>` : ''}</div>`).join('');
   else b = h('শ্রেণিকক্ষ ব্যবস্থাপনা: ক্লাসের ধাপ ও শিক্ষকের করণীয়') + `<h3>৫টি সোনালি নিয়ম</h3><ol>${CM_RULES.map(([a, x]) => `<li><b>${esc(a)}</b> — ${esc(x)}</li>`).join('')}</ol>` + CM_STEPS.map((s, i) => `<div class="bx"><h3>${bn(i + 1)}. ${esc(s.t)} <small>(${esc(s.m)})</small></h3><ul>${cmLi(s.d)}</ul>${s.s.length ? `<p><b>যা বলতে পারেন:</b> ${s.s.map(x => '“' + esc(x) + '”').join(' ')}</p>` : ''}${s.n.length ? `<p><b>এড়িয়ে চলুন:</b> ${s.n.map(esc).join('; ')}</p>` : ''}</div>`).join('');
@@ -6316,6 +6332,10 @@ function cmClick(ds){
     if (i >= 0) L.splice(i, 1); else L.push(ds.cmTick); C[d] = L;
     const cut = addDays(d, -60); Object.keys(C).forEach(k => { if (k < cut || !C[k].length) delete C[k]; });
     save(); const y = window.scrollY; softRender(); window.scrollTo(0, y); if (L.length === CM_ALL.length && i < 0) toast('অভিনন্দন! আজকের সব করণীয় শেষ 🎉'); return; }
+  if ('cmRedit' in ds) return cmRulesSheet();
+  if ('cmRdemo' in ds) { const t = document.getElementById('cmRuleTx'); if (t) t.value = CM_DEMO_RULES.join('\n'); return; }
+  if ('cmRsave' in ds) { const t = document.getElementById('cmRuleTx'), L = (t ? t.value : '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 15);
+    DB.cmRules = L.join('|') === CM_DEMO_RULES.join('|') ? [] : L; save(); closeSheet(); render(); return toast(L.length ? 'নিয়মগুলো সংরক্ষিত হয়েছে' : 'নমুনা নিয়ম দেখানো হচ্ছে'); }
   if ('cmClear' in ds) return confirmSheet('আজকের টিক মুছবেন?', '', 'মুছুন', () => { if (DB.cmCheck) delete DB.cmCheck[todayISO()]; save(); });
   if (ds.cmPrint) { toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); return printDoc('শ্রেণিকক্ষ ব্যবস্থাপনা', cmDoc(ds.cmPrint)); }
 }
