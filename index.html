@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.31';
+const WEB_VERSION = '10.32';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1435,6 +1435,7 @@ window.addEventListener('online', () => cloudSync());
 /* ---------- ui state ---------- */
 const UI = {as:{view:'entry', year:String(new Date().getFullYear()), term:'t1', cls:null, subj:null, sid:null}, gpfView:'simple', gpfShow:false, penShow:false, penMode:'auto', cert:{type:'study', orient:'land', cls:null, sid:null, q:'', memo:'', date:null, reason:'অভিভাবকের অনুরোধে', passed:''}, attDate:null, attView:'day', attMonth:null, attClass:null, committeeTab:'smc', showAllMembers:false, stuClass:'all', stuQuery:'', lpClass:'1', lpSubject:null};
 try { UI.lpTab = localStorage.getItem('shikkhok_lptab') || 'lp'; } catch(e) {}
+try { UI.cmTab = localStorage.getItem('shikkhok_cmtab') || 'steps'; } catch(e) {}
 try { UI.committeeTab = localStorage.getItem('committeeTab') || 'smc'; } catch(e) {}
 
 const FEATURES_A = [
@@ -1449,6 +1450,7 @@ const FEATURES_A = [
   ['guardian-meet','family','#0369A1','অভিভাবক সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
   ['leave','leave','#E0701A','ছুটি ও আবেদন','আবেদন ও ছুটির হিসাব'],
   ['lesson-plan','plan','#7C4DCC','পাঠ পরিকল্পনা ও মাল্টিমিডিয়া প্রজেক্ট','পাঠ পরিকল্পনা · মাল্টিমিডিয়া ক্লাস'],
+  ['classroom','teacher','#0B6E4F','শ্রেণিকক্ষ ব্যবস্থাপনা','ক্লাসের ধাপ, চেকলিস্ট ও সমাধান'],
   ['textbooks','book','#0E8C82','পাঠ্যবই','বই ও শিক্ষক সহায়িকা'],
   ['assessment','tools','#4F46E5','মূল্যায়ন ও অগ্রগতি','নম্বর, ফলাফল ও রিপোর্ট কার্ড'],
   ['certificates','cert','#C27C0E','সনদ ও কাগজপত্র','প্রত্যয়নপত্র ও ছাড়পত্র'],
@@ -6173,6 +6175,125 @@ function hvDoc(list){
     : `<table><tr><th>ক্রম</th><th>তারিখ</th><th>শিক্ষার্থী (শ্রেণি, রোল)</th><th>অভিভাবক ও মোবাইল</th><th>উদ্দেশ্য</th><th>আলোচনা ও সিদ্ধান্ত</th><th>শিক্ষক</th></tr>${list.map((v, i) => { const s = S(v); return `<tr><td>${bn(i + 1)}</td><td>${dFmt(v.date)}</td><td>${esc(s.name || '')}${s.cls ? `<br>${PS_CLS[s.cls]} শ্রেণি, রোল ${esc(bn(s.roll || ''))}` : ''}</td><td>${esc(v.met || s.father || s.mother || '')}${s.phone ? '<br>' + esc(bn(s.phone)) : ''}</td><td>${esc((v.purpose || []).join(', '))}</td><td>${esc(v.talk || '')}${v.decision ? `<br><b>সিদ্ধান্ত:</b> ${esc(v.decision)}` : ''}</td><td>${esc(v.by || '')}</td></tr>`; }).join('')}</table><div class="sig"><div>প্রধান শিক্ষকের স্বাক্ষর</div></div>`;
   return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>হোম ভিজিট</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body><div class="h"><div class="s">${esc(T.school || '')}</div><div class="t">${one ? 'হোম ভিজিট প্রতিবেদন' : 'হোম ভিজিট রেজিস্টার'}</div></div>${body}</body></html>`;
 }
+/* ===== v10.32 শ্রেণিকক্ষ ব্যবস্থাপনা: ক্লাসের ধাপ, দৈনিক চেকলিস্ট, সমস্যা ও সমাধান ===== */
+const CM_TABS = [['steps','ক্লাসের ধাপ'],['check','আজকের চেকলিস্ট'],['solve','সমস্যা ও সমাধান']];
+const CM_RULES = [
+  ['সম্পর্ক আগে, পাঠ পরে','শিশু যে শিক্ষককে ভালোবাসে, তাঁর কাছেই শেখে।'],
+  ['নিয়ম কম, কিন্তু পাকা','৪–৫টি নিয়ম শিশুদের সাথে মিলে ঠিক করুন, প্রতিদিন মানুন।'],
+  ['শিক্ষক কম বলবেন, শিশু বেশি করবে','টানা ১০ মিনিটের বেশি নিজে বলবেন না।'],
+  ['ঘুরে ঘুরে পড়ান','পেছনের বেঞ্চসহ সবার কাছে যান, সবার দিকে তাকান।'],
+  ['প্রশংসা প্রকাশ্যে, সংশোধন একান্তে','কাউকে সবার সামনে লজ্জা দেবেন না।']
+];
+const CM_STEPS = [
+  {k:'pre', t:'ক্লাসের আগে: প্রস্তুতি', m:'আগের দিন', c:'#475569',
+    d:['আজকের শিখনফল এক বাক্যে ঠিক করুন: "আজ শিশুরা … পারবে।"','উপকরণ গুছিয়ে নিন: ছবি, কার্ড, চক, ডাস্টার, পাঠ্যবই।','দুর্বল শিক্ষার্থীর জন্য সহজ কাজ আর আগে শেষ করাদের জন্য বাড়তি কাজ ভেবে রাখুন।','ঘণ্টা পড়ার সাথে সাথে ক্লাসে পৌঁছান।'],
+    s:[], n:['উপকরণ ছাড়া ক্লাসে যাওয়া','দেরিতে ঢোকা']},
+  {k:'start', t:'শুরু ও স্বাগত', m:'৫ মিনিট', c:'#0E7490',
+    d:['দরজায় দাঁড়িয়ে হাসিমুখে শুভেচ্ছা জানান।','চুপ থাকার সংকেত দিয়ে সবার মনোযোগ আনুন।','নাম ধরে হাজিরা নিন।','আগের পাঠ থেকে ২টি প্রশ্ন করুন।','ছবি, প্রশ্ন বা ছোট গল্প দিয়ে আগ্রহ জাগিয়ে আজকের পাঠের নাম বলুন।'],
+    s:['শুভ সকাল! সবাই কেমন আছ?','চোখ আমার দিকে — এক, দুই, তিন।','গতকাল আমরা কী শিখেছিলাম, কে বলতে পারবে?'], n:['ধমক দিয়ে ক্লাস শুরু করা','হাজিরায় বেশি সময় নষ্ট করা']},
+  {k:'teach', t:'পাঠ উপস্থাপন', m:'১০ মিনিট', c:'#4F46E5',
+    d:['শিখনফল সহজ ভাষায় বলুন।','বোর্ডে মূল কথা বড় অক্ষরে লিখুন।','উপকরণ দেখিয়ে, শিশুর চেনা জীবন থেকে উদাহরণ দিন।','আমি করি → আমরা করি → তুমি করো: এই ক্রমে শেখান।','প্রশ্ন সবাইকে করুন; ৩–৫ সেকেন্ড অপেক্ষা করে তারপর নাম ধরে ডাকুন।'],
+    s:['আজ আমরা শিখব …','সবাই একটু ভাবো, তারপর আমি একজনকে ডাকব।'], n:['টানা ১০ মিনিটের বেশি নিজে বলা','শুধু সামনের বেঞ্চকে প্রশ্ন করা','বোর্ডের দিকে মুখ করে অনেকক্ষণ কথা বলা']},
+  {k:'work', t:'শিক্ষার্থীর কাজ', m:'১৫ মিনিট', c:'#1E8A55',
+    d:['কাজের নির্দেশনা ধাপে ধাপে দিন, তারপর একজনকে দিয়ে আবার বলান।','একক, জোড়ায় বা দলে কাজ করান; সময় বেঁধে দিন।','ক্লাসে ঘুরে দেখুন, বিশেষ করে পেছনের বেঞ্চ।','দুর্বলদের পাশে গিয়ে সাহায্য করুন; যারা আগে শেষ করে তাদের বাড়তি কাজ দিন।','ভালো কাজের নির্দিষ্ট প্রশংসা করুন।'],
+    s:['তোমাদের হাতে ১০ মিনিট।','খুব ভালো! তুমি ধাপগুলো ঠিক ক্রমে লিখেছ।'], n:['কাজ দিয়ে টেবিলে বসে থাকা','শিশুর কাজ নিজেই করে দেওয়া']},
+  {k:'check', t:'শিখন যাচাই', m:'৫ মিনিট', c:'#C27C0E',
+    d:['কয়েকজনকে দিয়ে উত্তর বলান বা বোর্ডে করান।','মৌখিক প্রশ্ন বা ছোট লিখিত কাজ দিয়ে দেখুন কে পারল।','হাতের ইশারায় কে বুঝল আর কে বুঝল না তা জেনে নিন।','যারা পারেনি তাদের নাম লিখে রাখুন।'],
+    s:['যারা বুঝেছ বুড়ো আঙুল ওপরে, যারা বোঝোনি পাশে।'], n:['শুধু "বুঝেছ?" জিজ্ঞেস করে চলে যাওয়া']},
+  {k:'end', t:'সমাপ্তি', m:'৫ মিনিট', c:'#B4235A',
+    d:['শিশুরা নিজেরাই বলুক আজ কী শিখল।','বাড়ির কাজ ছোট ও পরিষ্কার করে দিন।','পরের দিনের পাঠের একটু ইঙ্গিত দিন।','ঘণ্টা পড়ার আগেই শেষ করে সুশৃঙ্খলভাবে বিদায় নিন।'],
+    s:['আজ নতুন কী শিখলে? একজন বলো।','কাল আমরা দেখব …'], n:['ঘণ্টা পড়ার পর তাড়াহুড়ো করে বাড়ির কাজ দেওয়া']},
+  {k:'post', t:'ক্লাসের পরে', m:'২ মিনিট', c:'#475569',
+    d:['কোন শিশু পিছিয়ে আছে, খাতায় বা অ্যাপে লিখে রাখুন।','আজ কোন কৌশল কাজ করল, কোনটা করল না, ভেবে দেখুন।','পরের দিন বাড়ির কাজ দেখার কথা মনে রাখুন।','কেউ টানা অনুপস্থিত হলে অভিভাবকের খোঁজ নিন।'],
+    s:[], n:[]}
+];
+const CM_CHECK = [
+  ['ক্লাসের আগে', [['p1','আজকের শিখনফল ঠিক করেছি'],['p2','উপকরণ গুছিয়ে নিয়েছি'],['p3','সময়মতো ক্লাসে গেছি']]],
+  ['শুরুতে', [['s1','হাসিমুখে শুভেচ্ছা জানিয়েছি'],['s2','নাম ধরে হাজিরা নিয়েছি'],['s3','আগের পাঠ থেকে প্রশ্ন করেছি']]],
+  ['পাঠ চলাকালে', [['l1','টানা ১০ মিনিটের বেশি নিজে বলিনি'],['l2','সব বেঞ্চের শিশুকে প্রশ্ন করেছি'],['l3','জোড়ায় বা দলে কাজ করিয়েছি'],['l4','ক্লাসে ঘুরে ঘুরে দেখেছি'],['l5','অন্তত ৩ জনকে নির্দিষ্ট প্রশংসা করেছি'],['l6','দুর্বল শিক্ষার্থীকে আলাদা সাহায্য করেছি']]],
+  ['শেষে ও পরে', [['e1','শিখন যাচাই করেছি'],['e2','শিশুরা নিজেরা আজকের পাঠ বলেছে'],['e3','বাড়ির কাজ পরিষ্কার করে দিয়েছি'],['e4','ঘণ্টার আগেই শেষ করেছি'],['a1','পিছিয়ে পড়াদের নাম লিখে রেখেছি']]]
+];
+const CM_SOLVE = [
+  {t:'ক্লাসে হইচই, শোরগোল', now:['চুপ থাকার সংকেত দিন (হাত তোলা), নিজে চুপ করে দাঁড়ান।','গলা না চড়িয়ে নিচু স্বরে কথা বলুন — শিশুরা শুনতে চুপ হবে।','যে বেঞ্চ আগে চুপ হলো, তাদের প্রশংসা করুন।'], long:['প্রথম সপ্তাহেই চুপ থাকার সংকেত অনুশীলন করান।','শিশুদের কাজে ব্যস্ত রাখুন; ফাঁকা সময়েই হইচই বাড়ে।'], no:['চিৎকার করা','টেবিলে বেত বা ডাস্টার দিয়ে আঘাত']},
+  {t:'কেউ মনোযোগ দিচ্ছে না', now:['কথা বলতে বলতে তার পাশে গিয়ে দাঁড়ান।','নাম ধরে সহজ একটা প্রশ্ন করুন।','ছোট দায়িত্ব দিন: বোর্ডে লেখা, উপকরণ বিতরণ।'], long:['সামনের দিকে বসান।','কারণ খুঁজুন: ক্ষুধা, ঘুম, চোখে কম দেখা, কানে কম শোনা বা বাড়ির সমস্যা।'], no:['সবার সামনে লজ্জা দেওয়া']},
+  {t:'দুষ্টুমি বা মারামারি', now:['শান্ত থাকুন, দুজনকে আলাদা জায়গায় বসান।','পরে আলাদাভাবে দুজনের কথাই শুনুন।','ক্লাসের নিয়মটা মনে করিয়ে দিন।'], long:['দুষ্টু শিশুকে দায়িত্ব দিন; অনেক সময় সে-ই সেরা সহায়ক হয়।','ভালো আচরণ চোখে পড়লেই প্রশংসা করুন।','বারবার হলে অভিভাবকের সাথে আলোচনা করুন।'], no:['শারীরিক বা মানসিক শাস্তি — এটা নিষিদ্ধ']},
+  {t:'দুর্বল শিক্ষার্থী পিছিয়ে পড়ছে', now:['কাজটা ছোট ছোট ধাপে ভাগ করে দিন।','পাশে একজন বন্ধু-সহায়ক বসিয়ে দিন।'], long:['প্রতিদিন ৫ মিনিট আলাদা সময় দিন।','অগ্রগতি লিখে রাখুন, ছোট উন্নতিতেও প্রশংসা করুন।','বাড়িতে কী করলে ভালো হয়, অভিভাবককে বলুন।'], no:['"তুমি পারবে না" বলা','অন্যের সাথে তুলনা করা']},
+  {t:'বাড়ির কাজ আনে না', now:['একান্তে কারণ জিজ্ঞেস করুন।','কাজের কিছুটা ক্লাসেই করিয়ে নিন।'], long:['বাড়ির কাজ ছোট ও স্পষ্ট দিন, আর পরদিন অবশ্যই দেখুন।','যারা আনে তাদের প্রশংসা করুন।','"দৈনিক আপডেট ও অভিভাবক SMS" দিয়ে অভিভাবককে জানান।'], no:['শাস্তি হিসেবে বেশি বাড়ির কাজ দেওয়া']},
+  {t:'লাজুক শিশু কথা বলে না', now:['আগে জোড়ায় কথা বলার সুযোগ দিন, পরে সবার সামনে।','এমন প্রশ্ন করুন যার উত্তর সে জানে।'], long:['ছোট দায়িত্ব দিন।','ছোট সাফল্যেও প্রশংসা করুন।'], no:['জোর করে সবার সামনে দাঁড় করানো']},
+  {t:'বড় ক্লাস (৫০ জনের বেশি)', now:['প্রতি বেঞ্চকে একটি দল করুন, প্রতিটিতে একজন দলনেতা।','দলনেতারা খাতা জমা নেবে ও বিতরণ করবে।'], long:['সামনে-পেছনে ঘোরার পথ খোলা রাখুন।','দলনেতাদের অন্যদের সাহায্য করতে শেখান।'], no:['শুধু সামনের বেঞ্চ নিয়ে পড়ানো']},
+  {t:'কেউ আগে শেষ করে দুষ্টুমি করে', now:['একটা বাড়তি বা চ্যালেঞ্জ প্রশ্ন দিন।','অন্যকে সাহায্য করার দায়িত্ব দিন।'], long:['প্রতিটি পাঠে "বাড়তি কাজ" আগে থেকে ঠিক রাখুন।'], no:['বসিয়ে রাখা']},
+  {t:'অনিয়মিত উপস্থিতি', now:['ফিরে এলে স্বাগত জানান, বকবেন না।','বাদ পড়া পাঠ বন্ধুর সাহায্যে পুষিয়ে দিন।'], long:['টানা ৩ দিন অনুপস্থিত হলে অভিভাবকের সাথে যোগাযোগ করুন বা হোম ভিজিট করুন।'], no:['অপমান করা']},
+  {t:'নতুন ক্লাসের প্রথম দিন', now:['নিজের পরিচয় দিন, শিশুদের নাম জানুন।','সবাই মিলে ৪–৫টি নিয়ম ঠিক করুন।','চুপ থাকার সংকেত শিখিয়ে দিন।'], long:['প্রথম দুই সপ্তাহ রুটিন কড়াভাবে মানুন, তাতে অভ্যাস তৈরি হয়।','নিয়মের চার্ট দেয়ালে টাঙিয়ে দিন।'], no:['প্রথম দিনেই পড়ার চাপ দেওয়া']}
+];
+const CM_ALL = CM_CHECK.flatMap(g => g[1].map(x => x[0]));
+const cmDay = d => ((DB.cmCheck || {})[d] || []).filter(k => CM_ALL.includes(k));
+const cmLi = arr => arr.map(x => `<li>${esc(x)}</li>`).join('');
+const CM_CSS = `<style>
+.cmrule{display:flex;gap:10px;align-items:flex-start}.cmrule b.n{flex:none;width:26px;height:26px;border-radius:50%;background:#0B6E4F;color:#fff;display:grid;place-items:center;font-size:14px}
+.cmbar{display:flex;height:30px;border-radius:10px;overflow:hidden;border:1px solid #E2E8F0}.cmbar span{display:grid;place-items:center;color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden}
+details.cmst{border:1.5px solid #E2E8F0;border-left:6px solid var(--c);border-radius:14px;background:#fff;padding:0}details.cmst>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:700;font-size:16px}
+details.cmst>summary::-webkit-details-marker{display:none}details.cmst .tm{margin-left:auto;font-size:12px;font-weight:600;color:var(--c);background:#F1F5F9;border-radius:99px;padding:3px 10px;white-space:nowrap}
+details.cmst .bd{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}.cmh{font-size:13px;font-weight:700;margin:0}.cmh.ok{color:#1E8A55}.cmh.say{color:#0E7490}.cmh.no{color:#B42318}.cmh.lng{color:#4F46E5}
+details.cmst ul{margin:2px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14.5px;line-height:1.55}.cmsay{background:#ECFEFF;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.6}
+.cmno li{color:#7A271A}.cmchk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1.5px solid #E2E8F0;border-radius:12px;padding:11px 12px;font-size:15px;min-height:48px}
+.cmchk .bx{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid #94A3B8;display:grid;place-items:center;color:#fff;font-size:15px}.cmchk.on{border-color:#86EFAC;background:#F0FDF4}.cmchk.on .bx{background:#1E8A55;border-color:#1E8A55}
+.cmprog{height:12px;border-radius:99px;background:#E2E8F0;overflow:hidden}.cmprog i{display:block;height:100%;background:linear-gradient(90deg,#1E8A55,#4ADE80);border-radius:99px}
+.cmweek{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:11.5px}.cmweek div{display:flex;flex-direction:column;gap:3px;align-items:center}.cmweek b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:#F1F5F9;color:#475569}
+.cmweek b.g{background:#1E8A55;color:#fff}.cmweek b.h{background:#BBF7D0;color:#14532D}.cmweek .td b{outline:2px solid #0B6E4F;outline-offset:2px}
+</style>`;
+function cmStepCard(s, i, open){
+  return `<details class="cmst" style="--c:${s.c}"${open ? ' open' : ''}><summary><span class="ib sm" style="background:${s.c};width:30px;height:30px;font-size:14px;color:#fff;display:grid;place-items:center;border-radius:50%">${bn(i + 1)}</span><span>${esc(s.t)}</span><span class="tm">${esc(s.m)}</span></summary><div class="bd">
+    <p class="cmh ok">✔ যা করবেন</p><ul>${cmLi(s.d)}</ul>
+    ${s.s.length ? `<p class="cmh say">💬 যা বলতে পারেন</p><div class="cmsay">${s.s.map(x => '“' + esc(x) + '”').join('<br>')}</div>` : ''}
+    ${s.n.length ? `<p class="cmh no">✖ এড়িয়ে চলুন</p><ul class="cmno">${cmLi(s.n)}</ul>` : ''}</div></details>`;
+}
+function cmView(){
+  const tab = CM_TABS.some(t => t[0] === UI.cmTab) ? UI.cmTab : 'steps';
+  const tabs = `<div class="tabs2" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="tablist">${CM_TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-cm-tab="${k}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'steps') {
+    const seg = CM_STEPS.filter(s => /^[০-৯]+ মিনিট$/.test(s.m) && s.k !== 'post');
+    body = `<div class="card" style="gap:10px"><b style="font-size:16px">৫টি সোনালি নিয়ম</b>${CM_RULES.map(([a, b], i) => `<div class="cmrule"><b class="n">${bn(i + 1)}</b><div><b>${esc(a)}</b><div class="hint" style="font-size:13px">${esc(b)}</div></div></div>`).join('')}</div>
+    <div class="card" style="gap:8px"><b style="font-size:16px">৪০ মিনিটের ক্লাসের সময় ভাগ</b><div class="cmbar">${seg.map(s => { const n = +toEn(s.m.split(' ')[0]); return `<span style="flex:${n};background:${s.c}" title="${esc(s.t)}">${bn(n)}′</span>`; }).join('')}</div>
+      <div class="hint" style="font-size:12.5px;line-height:1.7">${seg.map(s => `<span style="color:${s.c};font-weight:700">■</span> ${esc(s.t)} ${esc(s.m)}`).join(' &nbsp; ')}</div><p class="hint" style="margin:0">৩৫ বা ৪৫ মিনিটের ক্লাসে "শিক্ষার্থীর কাজ" অংশ কমিয়ে বা বাড়িয়ে নিন।</p></div>
+    <p class="hint" style="margin:2px 2px 0">প্রতিটি ধাপে চাপ দিলে করণীয় খুলবে।</p>
+    ${CM_STEPS.map((s, i) => cmStepCard(s, i, i === 1)).join('')}
+    <button class="btn full" data-cm-print="guide">${ic('pdf', 18)} পুরো নির্দেশিকা প্রিন্ট / PDF</button>`;
+  } else if (tab === 'check') {
+    const d = todayISO(), on = cmDay(d), n = on.length, tot = CM_ALL.length, pc = Math.round(n * 100 / tot);
+    const days = Array.from({length:7}, (_, i) => addDays(d, i - 6));
+    const msg = n === tot ? 'চমৎকার! আজকের সব করণীয় শেষ।' : n >= tot * 0.7 ? 'খুব ভালো চলছে, আর অল্প বাকি।' : n ? 'ভালো শুরু, চালিয়ে যান।' : 'ক্লাসের পরে টিক দিন, নিজের অভ্যাস নিজেই দেখুন।';
+    body = `<div class="card" style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">আজ ${esc(dFmt(d))}</b><b style="font-size:18px;color:#1E8A55">${bn(n)}/${bn(tot)}</b></div>
+      <div class="cmprog"><i style="width:${pc}%"></i></div><div class="hint" style="font-size:13px">${msg}</div>
+      <div class="cmweek">${days.map(x => { const c = cmDay(x).length; return `<div class="${x === d ? 'td' : ''}"><b class="${c === tot ? 'g' : c ? 'h' : ''}">${c ? bn(c) : '–'}</b><span>${['রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র','শনি'][new Date(x + 'T00:00:00').getDay()]}</span></div>`; }).join('')}</div></div>
+    ${CM_CHECK.map(([g, items]) => `<div class="card" style="gap:8px"><b style="font-size:15px">${esc(g)}</b>${items.map(([k, l]) => { const o = on.includes(k); return `<button class="cmchk${o ? ' on' : ''}" role="checkbox" aria-checked="${o}" data-cm-tick="${k}"><span class="bx">${o ? '✓' : ''}</span><span>${esc(l)}</span></button>`; }).join('')}</div>`).join('')}
+    <div class="row2"><button class="btn" data-cm-clear>আজকের টিক মুছুন</button><button class="btn" data-cm-print="check">${ic('pdf', 18)} দেয়ালের চার্ট</button></div>`;
+  } else {
+    body = `<p class="hint" style="margin:2px 2px 0">পরিস্থিতিতে চাপ দিলে সমাধান খুলবে।</p>${CM_SOLVE.map((p, i) => `<details class="cmst" style="--c:${['#B42318','#C27C0E','#0E7490','#4F46E5','#1E8A55'][i % 5]}"><summary><span>${esc(p.t)}</span><span class="tm">সমাধান</span></summary><div class="bd">
+      <p class="cmh ok">⚡ সাথে সাথে যা করবেন</p><ul>${cmLi(p.now)}</ul><p class="cmh lng">🌱 দীর্ঘমেয়াদে</p><ul>${cmLi(p.long)}</ul>${p.no.length ? `<p class="cmh no">✖ যা করবেন না</p><ul class="cmno">${cmLi(p.no)}</ul>` : ''}</div></details>`).join('')}
+      <button class="btn full" data-cm-print="solve">${ic('pdf', 18)} সমস্যা ও সমাধান প্রিন্ট / PDF</button>`;
+  }
+  return CM_CSS + innerHeader('শ্রেণিকক্ষ ব্যবস্থাপনা', 'teacher', '#0B6E4F') + `<div class="sec" style="padding-top:16px;display:flex;flex-direction:column;gap:12px">${tabs}${body}</div>`;
+}
+function cmDoc(kind){
+  const T = DB.teacher, h = t => `<div class="hd"><div class="s">${esc(T.school || '')}</div><div class="t">${t}</div></div>`;
+  let b = '';
+  if (kind === 'check') b = h('শ্রেণিকক্ষ ব্যবস্থাপনা: শিক্ষকের দৈনিক চেকলিস্ট') + CM_CHECK.map(([g, items]) => `<h3>${esc(g)}</h3>${items.map(([, l]) => `<div class="ck"><span class="b"></span>${esc(l)}</div>`).join('')}`).join('') + `<h3>৫টি সোনালি নিয়ম</h3><ol>${CM_RULES.map(([a, x]) => `<li><b>${esc(a)}</b> — ${esc(x)}</li>`).join('')}</ol>`;
+  else if (kind === 'solve') b = h('শ্রেণিকক্ষের সাধারণ সমস্যা ও সমাধান') + CM_SOLVE.map(p => `<div class="bx"><h3>${esc(p.t)}</h3><p><b>সাথে সাথে:</b></p><ul>${cmLi(p.now)}</ul><p><b>দীর্ঘমেয়াদে:</b></p><ul>${cmLi(p.long)}</ul>${p.no.length ? `<p><b>যা করবেন না:</b> ${p.no.map(esc).join('; ')}</p>` : ''}</div>`).join('');
+  else b = h('শ্রেণিকক্ষ ব্যবস্থাপনা: ক্লাসের ধাপ ও শিক্ষকের করণীয়') + `<h3>৫টি সোনালি নিয়ম</h3><ol>${CM_RULES.map(([a, x]) => `<li><b>${esc(a)}</b> — ${esc(x)}</li>`).join('')}</ol>` + CM_STEPS.map((s, i) => `<div class="bx"><h3>${bn(i + 1)}. ${esc(s.t)} <small>(${esc(s.m)})</small></h3><ul>${cmLi(s.d)}</ul>${s.s.length ? `<p><b>যা বলতে পারেন:</b> ${s.s.map(x => '“' + esc(x) + '”').join(' ')}</p>` : ''}${s.n.length ? `<p><b>এড়িয়ে চলুন:</b> ${s.n.map(esc).join('; ')}</p>` : ''}</div>`).join('');
+  const css = `@page{size:A4;margin:12mm}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#000;margin:0;font-size:13px;line-height:1.55}.hd{text-align:center;margin-bottom:8px}.s{font-size:17px;font-weight:700}.t{display:inline-block;margin-top:4px;font-size:15px;font-weight:700;border:2px solid #000;border-radius:6px;padding:1px 14px}
+  h3{font-size:14.5px;margin:10px 0 4px;border-bottom:1.2px solid #000;padding-bottom:2px}h3 small{font-weight:400}ul,ol{margin:2px 0 4px;padding-left:20px}p{margin:3px 0}.bx{break-inside:avoid}.ck{display:flex;align-items:center;gap:10px;font-size:14px;padding:5px 0;border-bottom:1px dotted #888}.ck .b{width:16px;height:16px;border:1.6px solid #000;border-radius:3px;flex:none}`;
+  return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>শ্রেণিকক্ষ ব্যবস্থাপনা</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>${b}</body></html>`;
+}
+function cmClick(ds){
+  if (ds.cmTab) { UI.cmTab = ds.cmTab; try { localStorage.setItem('shikkhok_cmtab', ds.cmTab); } catch(e) {} window.scrollTo(0, 0); return render(); }
+  if (ds.cmTick) { const d = todayISO(), C = DB.cmCheck = DB.cmCheck || {}, L = cmDay(d), i = L.indexOf(ds.cmTick);
+    if (i >= 0) L.splice(i, 1); else L.push(ds.cmTick); C[d] = L;
+    const cut = addDays(d, -60); Object.keys(C).forEach(k => { if (k < cut || !C[k].length) delete C[k]; });
+    save(); const y = window.scrollY; softRender(); window.scrollTo(0, y); if (L.length === CM_ALL.length && i < 0) toast('অভিনন্দন! আজকের সব করণীয় শেষ 🎉'); return; }
+  if ('cmClear' in ds) return confirmSheet('আজকের টিক মুছবেন?', '', 'মুছুন', () => { if (DB.cmCheck) delete DB.cmCheck[todayISO()]; save(); });
+  if (ds.cmPrint) { toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); return printDoc('শ্রেণিকক্ষ ব্যবস্থাপনা', cmDoc(ds.cmPrint)); }
+}
 function outreachView(){
   const tab = OR_TABS.some(t => t[0] === UI.orTab) ? UI.orTab : 'survey';
   const tabs = `<div class="tabs2" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="tablist">${OR_TABS.map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-or-tab="${k}">${l}</button>`).join('')}</div>`;
@@ -6707,12 +6828,12 @@ function render(){
   if (!cloudOn()) { $app.classList.add('inner'); $nav.style.display = 'none'; $app.innerHTML = gateView(); return; }
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
-  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
+  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='classroom' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
   if (r !== UI.lastRoute) { if (r === 'teacher-att' || r === 'student-att') UI.attView = 'day'; UI.lastRoute = r; }
   const inner = !TOP.includes(r);
   $app.classList.toggle('inner', inner);
   $nav.style.display = inner ? 'none' : 'grid';
-  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, admin:adminView, outreach:outreachView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
+  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, admin:adminView, outreach:outreachView, classroom:cmView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
   $app.innerHTML = (views[r] || (() => placeholder(r)))();
   $nav.innerHTML = NAV.map(n => `<button class="${n[0]===r?'on':''}" data-go="${n[0]}" aria-label="${n[1]}" ${n[0]===r?'aria-current="page"':''}><span class="p">${ic(n[2])}</span>${n[1]}</button>`).join('');
   bindView(r);
@@ -6873,6 +6994,7 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^adm[A-Z]/.test(k))) return admClick(ds);
   if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
   if (Object.keys(ds).some(k => /^(or|sv|hv)[A-Z]/.test(k))) return orClick(ds);
+  if (Object.keys(ds).some(k => /^cm[A-Z]/.test(k))) return cmClick(ds);
   if (Object.keys(ds).some(k => /^me[A-Z]/.test(k))) return meClick(ds);
   if (Object.keys(ds).some(k => /^wx[A-Z]/.test(k))) return wxClick(ds);
   if (ds.xcls) { const L = DB.extraClasses = DB.extraClasses || [], k = ds.xcls, i = L.indexOf(k);
