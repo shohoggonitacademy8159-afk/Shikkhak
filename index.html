@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.35';
+const WEB_VERSION = '10.36';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1460,7 +1460,7 @@ window.addEventListener('online', () => cloudSync());
 /* ---------- ui state ---------- */
 const UI = {as:{view:'entry', year:String(new Date().getFullYear()), term:'t1', cls:null, subj:null, sid:null}, gpfView:'simple', gpfShow:false, penShow:false, penMode:'auto', cert:{type:'study', orient:'land', cls:null, sid:null, q:'', memo:'', date:null, reason:'অভিভাবকের অনুরোধে', passed:''}, attDate:null, attView:'day', attMonth:null, attClass:null, committeeTab:'smc', showAllMembers:false, stuClass:'all', stuQuery:'', lpClass:'1', lpSubject:null};
 try { UI.lpTab = localStorage.getItem('shikkhok_lptab') || 'lp'; } catch(e) {}
-try { UI.cmTab = localStorage.getItem('shikkhok_cmtab') || 'steps'; } catch(e) {}
+try { UI.cmTab = localStorage.getItem('shikkhok_cmtab') || 'steps'; UI.mhTab = localStorage.getItem('shikkhok_mhtab') || 'mother'; UI.gcTab = localStorage.getItem('shikkhok_gctab') || 'connect'; } catch(e) {}
 try { UI.committeeTab = localStorage.getItem('committeeTab') || 'smc'; } catch(e) {}
 
 const FEATURES_A = [
@@ -1469,10 +1469,10 @@ const FEATURES_A = [
   ['teacher-att','teacher','#1E8A55','শিক্ষক উপস্থিতি','দৈনিক হাজিরা ও আগমন-প্রস্থান'],
   ['student-att','students','#2563C9','শিক্ষার্থী উপস্থিতি','শ্রেণিভিত্তিক দৈনিক হাজিরা'],
   ['parent-sms','mega','#0F766E','দৈনিক আপডেট ও অভিভাবক SMS','বাড়ির কাজ, শিখন অবস্থা ও SMS'],
-  ['outreach','family','#9A3412','শিশু জরিপ, হোম ভিজিট ও উঠান বৈঠক','জরিপ, অভিভাবক সংযোগ ও নির্দেশিকা'],
+  ['outreach','family','#9A3412','শিশু জরিপ, হোম ভিজিট ও উঠান বৈঠক','জরিপ ফরম, হোম ভিজিট ও উঠান বৈঠক'],
+  ['guardian-connect','phone','#0F766E','অভিভাবক সংযোগ ও নির্দেশিকা','ফোন তালিকা, অনুপস্থিতের খোঁজ ও কৌশল'],
   ['annual-plan','plan','#0F766E','বার্ষিক কর্মপরিকল্পনা','লেখা, ছবি ও PDF'],
-  ['mother-meet','mother','#B4235A','মা সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
-  ['guardian-meet','family','#0369A1','অভিভাবক সমাবেশ','হাজিরা, আলোচ্যসূচি ও কার্যবিবরণী'],
+  ['meetings','mother','#B4235A','মা ও অভিভাবক সমাবেশ','মা সমাবেশ · অভিভাবক সমাবেশ'],
   ['leave','leave','#E0701A','ছুটি ও আবেদন','আবেদন ও ছুটির হিসাব'],
   ['lesson-plan','plan','#7C4DCC','পাঠ পরিকল্পনা ও মাল্টিমিডিয়া প্রজেক্ট','পাঠ পরিকল্পনা · মাল্টিমিডিয়া ক্লাস'],
   ['classroom','teacher','#0B6E4F','শ্রেণিকক্ষ ব্যবস্থাপনা','ক্লাসের ধাপ, চেকলিস্ট ও সমাধান'],
@@ -5571,8 +5571,8 @@ function mtNew(kind){
   mtList().unshift(m); save(); return m;
 }
 
-function meetingsView(kind, tabsOut){
-  const K = MT_KIND[kind], U = mtState(kind), head = tabsOut ? innerHeader('শিশু জরিপ ও অভিভাবক সংযোগ', 'family', '#9A3412') : innerHeader(K.title, kind === 'mother' ? 'mother' : 'family', K.color), pre = tabsOut || '';
+function meetingsView(kind, tabsOut, hd){
+  const K = MT_KIND[kind], U = mtState(kind), head = hd ? hd : tabsOut ? innerHeader('শিশু জরিপ ও অভিভাবক সংযোগ', 'family', '#9A3412') : innerHeader(K.title, kind === 'mother' ? 'mother' : 'family', K.color), pre = tabsOut || '';
   const m = U.id && mtGet(U.id);
   if (!m) {
     const list = mtList().filter(x => x.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
@@ -6074,7 +6074,7 @@ function bindAnnual(){
    DB.survey = {year, area, ward, by, hh:[{id, no, head, father, mother, fOcc, mOcc, fEdu, mEdu, income, village, phone, kids:[{id, name, sex, dob, age, st, school, cls, dis, work}]}]}
    DB.visits = [{id, date, sid, purpose:[], met, talk, decision, by}]
    উঠান বৈঠক = DB.meetings kind 'yard' (মা/অভিভাবক সমাবেশের মতো, এলাকাভিত্তিক) */
-const OR_TABS = [['survey','শিশু জরিপ'],['visit','হোম ভিজিট'],['yard','উঠান বৈঠক'],['guide','নির্দেশিকা']];
+const OR_TABS = [['survey','শিশু জরিপ'],['visit','হোম ভিজিট'],['yard','উঠান বৈঠক']];
 const SV_ST = [['this','এই বিদ্যালয়ে পড়ে'],['other','অন্য বিদ্যালয়ে পড়ে'],['madrasa','মাদ্রাসা/মক্তবে পড়ে'],['pre','প্রাক-প্রাথমিকে পড়ে'],['never','কখনো ভর্তি হয়নি'],['drop','ঝরে পড়েছে'],['young','বিদ্যালয়ে যাওয়ার বয়স হয়নি']];
 const SV_STN = Object.fromEntries(SV_ST);
 const SV_EDU = ['নিরক্ষর','স্বাক্ষরজ্ঞান','প্রাথমিক','মাধ্যমিক','উচ্চ মাধ্যমিক','স্নাতক বা তদূর্ধ্ব'];
@@ -6448,11 +6448,78 @@ function pgDoc(){
   h3{font-size:14.5px;margin:10px 0 4px;border-bottom:1.2px solid #000;padding-bottom:2px}h4{font-size:13.5px;margin:7px 0 2px}ul,ol{margin:2px 0 4px;padding-left:20px}p{margin:2px 0}.bx{break-inside:avoid}`;
   return `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>অভিভাবক সংযোগ নির্দেশিকা</title><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><style>${css}</style></head><body>${b}</body></html>`;
 }
+/* ===== v10.36: মা ও অভিভাবক সমাবেশ একসাথে; আলাদা "অভিভাবক সংযোগ ও নির্দেশিকা" ===== */
+const MH_TABS = [['mother','মা সমাবেশ'],['guardian','অভিভাবক সমাবেশ']];
+function mhView(){
+  const k = UI.mhTab === 'guardian' ? 'guardian' : 'mother';
+  const tabs = `<div class="tabs2" role="tablist">${MH_TABS.map(([x, l]) => `<button role="tab" aria-selected="${k === x}" class="${k === x ? 'on' : ''}" data-mh-tab="${x}">${l}</button>`).join('')}</div>`;
+  return meetingsView(k, tabs, innerHeader('মা ও অভিভাবক সমাবেশ', 'mother', '#B4235A'));
+}
+const GC_TABS = [['connect','অভিভাবক সংযোগ'],['guide','নির্দেশিকা']];
+const GC_TYPES = [['phone','ফোন'],['meet','সাক্ষাৎ'],['visit','হোম ভিজিট'],['sms','SMS']];
+/* টানা কত দিন অনুপস্থিত (হাজিরা নেওয়া দিনগুলোর শেষ থেকে গুনে) */
+function absStreak(st){
+  const A = DB.attendance.students, days = Object.keys(A).filter(d => A[d][st.id]).sort().reverse();
+  if (!days.length || days[0] < addDays(todayISO(), -14)) return 0;
+  let n = 0; for (const d of days) { if (A[d][st.id] === 'a') n++; else break; } return n;
+}
+const gcLast = sid => (DB.pcLog || []).filter(x => x.sid === sid).sort((a, b) => b.date.localeCompare(a.date))[0];
+function gcPerson(s, extra=''){
+  const ph = psPhone(s.phone), g = s.father || s.mother || '', L = gcLast(s.id);
+  return `<div class="card" style="padding:12px 14px;gap:6px"><div style="display:flex;gap:10px;align-items:center">
+    <div class="grow" style="min-width:0"><b style="font-size:15.5px">${esc(s.name)}</b><div class="hint" style="font-size:12.5px">${esc(CLASS_NAME[s.cls] || '')}${s.roll ? ', রোল ' + bn(s.roll) : ''}${g ? ' · অভিভাবক: ' + esc(g) : ''}</div>
+      ${ph ? `<div style="font-size:13px;color:#0F766E">${bn(ph)}</div>` : `<div style="font-size:12.5px;color:#B42318">মোবাইল নম্বর নেই — শিক্ষার্থী তালিকায় যোগ করুন</div>`}</div>
+    ${ph ? `<a class="sq" href="tel:${ph}" aria-label="${esc(s.name)}-এর অভিভাবককে ফোন">${ic('phone', 20)}</a><a class="sq" href="sms:${ph}" aria-label="SMS" style="font-size:12px;font-weight:700">SMS</a>` : ''}</div>
+    ${extra}<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px"><span class="hint">${L ? `শেষ যোগাযোগ: ${esc(dFmt(L.date))} (${esc((GC_TYPES.find(t => t[0] === L.type) || ['', ''])[1])})${L.note ? ' — ' + esc(L.note.slice(0, 40)) : ''}` : 'এখনো যোগাযোগ লেখা হয়নি'}</span>
+    <button class="btn" style="min-height:34px;padding:4px 12px;font-size:13px" data-gc-log="${s.id}">+ যোগাযোগ লিখুন</button></div></div>`;
+}
+function gcConnect(){
+  const all = activeStudents(), abs = all.map(s => [s, absStreak(s)]).filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]);
+  const cls = CLASSES.some(c => c[0] === UI.gcCls) ? UI.gcCls : 'all', q = (UI.gcQ || '').trim().toLowerCase();
+  const list = all.filter(s => (cls === 'all' || s.cls === cls) && (!q || [s.name, s.roll, bn(s.roll || ''), s.father, s.mother, s.phone].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => (CLASSES.findIndex(c => c[0] === a.cls) - CLASSES.findIndex(c => c[0] === b.cls)) || (parseInt(toEn(a.roll)) || 999) - (parseInt(toEn(b.roll)) || 999));
+  const noPh = all.filter(s => !psPhone(s.phone)).length, month = todayISO().slice(0, 7), mLog = (DB.pcLog || []).filter(x => x.date.startsWith(month)).length;
+  return `<div class="card" style="gap:6px;background:#F0FDFA;border-color:#99F6E4"><div style="display:flex;justify-content:space-around;text-align:center">
+      <div><b style="font-size:20px;color:#B42318">${bn(abs.length)}</b><div class="hint" style="font-size:12px">খোঁজ নেওয়া দরকার</div></div>
+      <div><b style="font-size:20px;color:#0F766E">${bn(mLog)}</b><div class="hint" style="font-size:12px">এ মাসে যোগাযোগ</div></div>
+      <div><b style="font-size:20px;color:#C27C0E">${bn(noPh)}</b><div class="hint" style="font-size:12px">নম্বর নেই</div></div></div></div>
+    <b style="font-size:16px;margin:4px 2px 0">যাদের খোঁজ নেওয়া দরকার</b>
+    ${abs.length ? `<p class="hint" style="margin:-6px 2px 0">টানা ৩ দিন বা বেশি অনুপস্থিত। আজই অভিভাবককে ফোন করুন বা বাড়িতে যান।</p>` + abs.map(([s, n]) => gcPerson(s, `<div style="font-size:13px;font-weight:700;color:#B42318">টানা ${bn(n)} দিন অনুপস্থিত</div>`)).join('')
+      : `<div class="card" style="padding:12px 14px"><span class="hint">এখন কেউ টানা ৩ দিন অনুপস্থিত নেই। 👍</span></div>`}
+    <b style="font-size:16px;margin:8px 2px 0">অভিভাবকের ফোন তালিকা</b>
+    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">${[['all', 'সব']].concat(CLASSES).map(([k, l]) => `<button class="chip${cls === k ? ' on' : ''}" data-gc-cls="${k}">${esc(l.replace(' শ্রেণি', ''))}</button>`).join('')}</div>
+    <input id="gcQ" type="search" placeholder="নাম, রোল বা মোবাইল দিয়ে খুঁজুন" value="${esc(UI.gcQ || '')}" style="width:100%;padding:11px 12px;border:1.5px solid #CBD5E1;border-radius:12px;font-size:15px">
+    ${list.length ? list.slice(0, 120).map(s => gcPerson(s)).join('') + (list.length > 120 ? `<p class="hint">আরও ${bn(list.length - 120)} জন — শ্রেণি বাছাই করুন বা খুঁজুন।</p>` : '') : `<div class="card" style="padding:12px 14px"><span class="hint">কোনো শিক্ষার্থী পাওয়া যায়নি।</span></div>`}`;
+}
+function gcView(){
+  const tab = UI.gcTab === 'guide' ? 'guide' : 'connect';
+  const tabs = `<div class="tabs2" role="tablist">${GC_TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-gc-tab="${k}">${l}</button>`).join('')}</div>`;
+  return CM_CSS + innerHeader('অভিভাবক সংযোগ ও নির্দেশিকা', 'family', '#0F766E') + `<div class="sec" style="padding-top:16px;display:flex;flex-direction:column;gap:12px">${tabs}${tab === 'guide' ? pgView() : gcConnect()}</div>`;
+}
+function gcLogSheet(sid){
+  const s = S(sid); if (!s) return;
+  const hist = (DB.pcLog || []).filter(x => x.sid === sid).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  openSheet(`<h2 style="font-size:18px;margin-bottom:2px">যোগাযোগ লিখুন</h2><p class="hint" style="margin-bottom:10px">${esc(s.name)} · ${esc(CLASS_NAME[s.cls] || '')}</p>
+    <label class="hint">তারিখ</label><input id="gcD" type="date" value="${todayISO()}" style="width:100%;padding:10px;border:1.5px solid #CBD5E1;border-radius:10px;font-size:15px;margin:4px 0 10px">
+    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" role="radiogroup">${GC_TYPES.map(([k, l], i) => `<button class="chip${i ? '' : ' on'}" data-gc-ty="${k}" role="radio" aria-checked="${!i}">${l}</button>`).join('')}</div>
+    <textarea id="gcN" rows="3" placeholder="কী কথা হলো? যেমন: জ্বর ছিল, কাল থেকে আসবে" style="width:100%;padding:10px;border:1.5px solid #CBD5E1;border-radius:12px;font-size:15px"></textarea>
+    <button class="btn solid big full" style="margin-top:10px" data-gc-save="${sid}">সংরক্ষণ</button>
+    ${hist.length ? `<p class="cmh" style="margin:14px 0 4px;color:#475569">আগের যোগাযোগ</p>${hist.map(h => `<div style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:6px 0;border-top:1px solid #E2E8F0"><span class="grow"><b>${esc(dFmt(h.date))}</b> · ${esc((GC_TYPES.find(t => t[0] === h.type) || ['', ''])[1])}${h.note ? '<br>' + esc(h.note) : ''}</span><button class="btn" style="min-height:30px;padding:2px 10px;font-size:12px" data-gc-del="${h.id}">মুছুন</button></div>`).join('')}` : ''}`);
+}
+function gcClick(ds){
+  if (ds.gcTab) { UI.gcTab = ds.gcTab; try { localStorage.setItem('shikkhok_gctab', ds.gcTab); } catch(e) {} window.scrollTo(0, 0); return render(); }
+  if (ds.gcCls) { UI.gcCls = ds.gcCls; return render(); }
+  if (ds.gcLog) return gcLogSheet(ds.gcLog);
+  if (ds.gcTy) { document.querySelectorAll('[data-gc-ty]').forEach(b => { const o = b.dataset.gcTy === ds.gcTy; b.classList.toggle('on', o); b.setAttribute('aria-checked', o); }); return; }
+  if (ds.gcSave) { const ty = (document.querySelector('[data-gc-ty].on') || {dataset:{gcTy:'phone'}}).dataset.gcTy, d = (document.getElementById('gcD') || {}).value || todayISO(), n = ((document.getElementById('gcN') || {}).value || '').trim();
+    (DB.pcLog = DB.pcLog || []).push({id:uid(), sid:ds.gcSave, date:d, type:ty, note:n.slice(0, 300)}); save(); closeSheet(); render(); return toast('যোগাযোগ সংরক্ষিত হয়েছে'); }
+  if (ds.gcDel) { const L = DB.pcLog || [], x = L.find(y => y.id === ds.gcDel); if (!x) return; DB.pcLog = L.filter(y => y.id !== ds.gcDel); save(); render(); return gcLogSheet(x.sid); }
+}
+function bindGc(){ const q = document.getElementById('gcQ'); if (!q) return; let t; q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { UI.gcQ = q.value; const p = q.selectionStart; softRender(); const n = document.getElementById('gcQ'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch(e) {} } }, 250); }); }
 function outreachView(){
   const tab = OR_TABS.some(t => t[0] === UI.orTab) ? UI.orTab : 'survey';
-  const tabs = `<div class="tabs2" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="tablist">${OR_TABS.map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-or-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs2" style="grid-template-columns:repeat(3,minmax(0,1fr))" role="tablist">${OR_TABS.map(([k, l]) => `<button role="tab" class="${tab === k ? 'on' : ''}" data-or-tab="${k}">${l}</button>`).join('')}</div>`;
   if (tab === 'yard') return meetingsView('yard', tabs);
-  if (tab === 'guide') return innerHeader('অভিভাবক সংযোগ নির্দেশিকা', 'family', '#9A3412') + `<div class="sec" style="padding-top:16px">${tabs}${pgView()}</div>`;
   return innerHeader('শিশু জরিপ ও অভিভাবক সংযোগ', 'family', '#9A3412') + `<div class="sec" style="padding-top:16px">${tabs}${tab === 'visit' ? hvView() : svView()}</div>`;
 }
 function orClick(ds){
@@ -6983,12 +7050,12 @@ function render(){
   if (!cloudOn()) { $app.classList.add('inner'); $nav.style.display = 'none'; $app.innerHTML = gateView(); return; }
   let r = (location.hash || '#home').slice(1) || 'home';
   r = ROUTE_ALIAS[r] || r;
-  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='classroom' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
+  if (!(TOP.includes(r) || r==='committee' || r==='students' || r==='teachers' || r==='lesson-plan' || r==='teacher-att' || r==='student-att' || r==='certificates' || r==='gpf' || r==='assessment' || r==='pension' || r==='salary' || r==='leave' || r==='img2pdf' || r==='textbooks' || r==='parent-sms' || r==='holidays' || r==='outreach' || r==='classroom' || r==='meetings' || r==='guardian-connect' || r==='annual-plan' || r==='admin' || r==='mother-meet' || r==='guardian-meet' || ALL[r])) r = 'home';
   if (r !== UI.lastRoute) { if (r === 'teacher-att' || r === 'student-att') UI.attView = 'day'; UI.lastRoute = r; }
   const inner = !TOP.includes(r);
   $app.classList.toggle('inner', inner);
   $nav.style.display = inner ? 'none' : 'grid';
-  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, admin:adminView, outreach:outreachView, classroom:cmView, 'mother-meet':() => meetingsView('mother'), 'guardian-meet':() => meetingsView('guardian')};
+  const views = {home, profile, settings, committee, students, teachers, 'lesson-plan':lessonPlan, 'teacher-att':teacherAtt, 'student-att':studentAtt, certificates, gpf, assessment, pension, salary, leave, img2pdf, textbooks, 'parent-sms':parentSms, routine, holidays:holidaysView, reports:reportsView, 'annual-plan':annualView, admin:adminView, outreach:outreachView, classroom:cmView, 'mother-meet':() => (UI.mhTab = 'mother', mhView()), 'guardian-meet':() => (UI.mhTab = 'guardian', mhView()), meetings:mhView, 'guardian-connect':gcView};
   $app.innerHTML = (views[r] || (() => placeholder(r)))();
   $nav.innerHTML = NAV.map(n => `<button class="${n[0]===r?'on':''}" data-go="${n[0]}" aria-label="${n[1]}" ${n[0]===r?'aria-current="page"':''}><span class="p">${ic(n[2])}</span>${n[1]}</button>`).join('');
   bindView(r);
@@ -7066,7 +7133,8 @@ function bindView(r){
   }
   if (r === 'img2pdf') bindImg2pdf();
   if (r === 'parent-sms') bindParentSms();
-  if (r === 'mother-meet' || r === 'guardian-meet') bindMeetings();
+  if (r === 'mother-meet' || r === 'guardian-meet' || r === 'meetings') bindMeetings();
+  if (r === 'guardian-connect') bindGc();
   if (r === 'reports') bindReports();
   if (r === 'annual-plan') bindAnnual();
   if (r === 'admin') bindAdmin();
@@ -7148,6 +7216,8 @@ document.addEventListener('click', e => {
   if (Object.keys(ds).some(k => /^rp[A-Z]/.test(k))) return rpClick(ds);
   if (Object.keys(ds).some(k => /^adm[A-Z]/.test(k))) return admClick(ds);
   if (Object.keys(ds).some(k => /^ap[A-Z]/.test(k))) return apClick(ds);
+  if (ds.mhTab) { UI.mhTab = ds.mhTab; if (UI.mt) UI.mt.id = null; try { localStorage.setItem('shikkhok_mhtab', ds.mhTab); } catch(e) {} if (location.hash !== '#meetings') location.hash = '#meetings'; else render(); return; }
+  if (Object.keys(ds).some(k => /^gc[A-Z]/.test(k))) return gcClick(ds);
   if ('pgPrint' in ds) { toast('প্রিন্টের পর্দায় "Save as PDF" বাছলে PDF হবে', 4000); return printDoc('অভিভাবক সংযোগ নির্দেশিকা', pgDoc()); }
   if (Object.keys(ds).some(k => /^(or|sv|hv)[A-Z]/.test(k))) return orClick(ds);
   if (Object.keys(ds).some(k => /^cm[A-Z]/.test(k))) return cmClick(ds);
