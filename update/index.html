@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.36';
+const WEB_VERSION = '10.37';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -2298,7 +2298,35 @@ async function mmLoad(force){
   else if (force) toast('অনলাইনের কনটেন্ট আনা যায়নি — ইন্টারনেট দেখুন');
   MM_BUSY = false; UI.mmLoading = false; if (location.hash.slice(1) === 'lesson-plan') softRender();
 }
-const mmItems = (cls, sid) => mmCache().items.filter(x => String(x.cls) === String(cls) && (!sid || x.subj === sid));
+const mmItems = (cls, sid) => mmCache().items.filter(x => x.sec !== 'lp' && String(x.cls) === String(cls) && (!sid || x.subj === sid));
+/* v10.37: অ্যাডমিনের দেওয়া অনলাইন পাঠ পরিকল্পনা (PDF) — mm সংগ্রহেই থাকে, sec:'lp' চিহ্নসহ; সব শিক্ষকের অ্যাপে আসে */
+const lpOnline = (cls, sid) => mmCache().items.filter(x => x.sec === 'lp' && String(x.cls) === String(cls) && (!sid || x.subj === sid)).sort((a, b) => (b.at || 0) - (a.at || 0));
+function lpOnlineBlock(cls, sid){
+  setTimeout(() => mmLoad(), 0);
+  const L = lpOnline(cls, sid), c = mmCache();
+  return `<div class="card" style="gap:10px;border-color:#99F6E4;background:#F0FDFA;margin-top:4px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:16px">📄 অনলাইন পাঠ পরিকল্পনা (PDF)</b><button class="btn" data-mm-refresh style="min-height:32px;padding:0 10px;font-size:13px">⟳</button></div>
+    ${L.length ? `<div class="list">${L.map(x => `<div class="mmrow"><button class="mem tap grow" data-mm-open="${esc(x.id)}"><span class="mmic" style="background:#0F766E">📄</span><span class="grow"><span class="t1" style="font-weight:700;font-size:14px">${esc(x.title)}</span><span class="t2">${x.chapter ? esc(x.chapter) + ' · ' : ''}PDF</span></span><span class="mmplay">খুলুন ›</span></button>${UI.isAdmin ? `<button class="btn danger ghost" data-mm-del="${esc(x.id)}" aria-label="মুছুন">${ic('trash', 18)}</button>` : ''}</div>`).join('')}</div>`
+      : `<p class="t2" style="margin:0;font-size:13.5px;line-height:1.6">${UI.mmLoading ? 'অনলাইন থেকে আনা হচ্ছে…' : 'এই বিষয়ে এখনো অনলাইন পাঠ পরিকল্পনা যোগ হয়নি। যোগ হলে ইন্টারনেট চালু থাকলে এখানে নিজে থেকেই আসবে।'}</p>`}
+    ${UI.isAdmin ? `<button class="btn solid full" data-lp-pdfadd>${ic('plus', 20)} PDF পাঠ পরিকল্পনা যোগ করুন (সবার জন্য)</button>` : ''}
+    <p class="hint" style="margin:0;font-size:12px">${c.at ? 'শেষ হালনাগাদ: ' + esc(bkWhen(c.at)) + ' · ' : ''}খুলতে ইন্টারনেট লাগবে।</p></div>`;
+}
+function lpPdfAddSheet(){
+  const cls = UI.lpClass, s = subjectsFor(cls).find(x => x[0] === UI.lpSubject) || [];
+  openSheet(`<h2 style="font-size:18px">PDF পাঠ পরিকল্পনা যোগ</h2><p class="t2" style="font-size:13px;margin:4px 0 10px">${CLASS_NAME[cls]} · ${esc(s[1] || '')} — যোগ করলে সব শিক্ষকের অ্যাপে এই বিষয়ের পাঠ পরিকল্পনায় দেখা যাবে।</p>
+    <div class="field"><label for="lpPT">শিরোনাম</label><input id="lpPT" maxlength="80" placeholder="যেমন: ভগ্নাংশের ধারণা — পাঠ পরিকল্পনা"></div>
+    <div class="field"><label for="lpPC">অধ্যায় / পাঠ (ঐচ্ছিক)</label><input id="lpPC" maxlength="60" placeholder="যেমন: অধ্যায় ৫"></div>
+    <div class="field"><label for="lpPU">PDF-এর লিংক</label><input id="lpPU" type="url" inputmode="url" placeholder="https://drive.google.com/file/d/…"></div>
+    <p class="hint" style="font-size:12.5px;line-height:1.6;margin:-4px 0 10px">Google Drive-এ PDF রেখে শেয়ার থেকে <b>"Anyone with the link" (Viewer)</b> বাছুন, তারপর লিংক কপি করে এখানে দিন। না হলে অন্য শিক্ষকেরা খুলতে পারবেন না।</p>
+    <button class="btn solid big full" data-lp-pdfsave>যোগ করুন</button>`);
+}
+async function lpPdfSave(){
+  const g = id => ((document.getElementById(id) || {}).value || '').trim(), title = g('lpPT'), url = g('lpPU');
+  if (!title) return toast('শিরোনাম দিন');
+  if (!/^https?:\/\//i.test(url)) return toast('সঠিক লিংক দিন (https:// দিয়ে শুরু)');
+  const item = {sec:'lp', cls:UI.lpClass, subj:UI.lpSubject, title, chapter:g('lpPC'), type:'pdf', url, at:Date.now()};
+  try { await fsPatch('mm/l' + Date.now().toString(36), item); closeSheet(); toast('যোগ হয়েছে — সবার অ্যাপে দেখা যাবে'); mmLoad(true); }
+  catch(e) { toast(/PERMISSION/.test(e.message) ? 'অনুমতি নেই — অ্যাডমিন অ্যাকাউন্টে লগইন করুন' : 'যোগ করা যায়নি — ইন্টারনেট দেখুন'); }
+}
 function mmView(){
   const cls = UI.lpClass, subs = subjectsFor(cls), c = mmCache(); setTimeout(() => mmLoad(), 0);
   const chips = `<div class="chips" role="tablist" aria-label="শ্রেণি">${CLASSES.map(([k,l]) => `<button class="${k===cls?'on':''}" data-lp-class="${k}">${l}</button>`).join('')}</div>`;
@@ -2427,6 +2455,7 @@ function lessonPlan(){
       <div class="top"><div><h2 style="font-size:18px">${esc(s[1])}</h2><span class="t2">${CLASS_NAME[cls]} · ${esc(s[2])}</span></div>
         ${s[3]?`<button class="btn danger ghost" data-lp-delsub="${esc(s[0])}" aria-label="বিষয় মুছুন">${ic('trash',18)}</button>`:''}</div>
       <button class="btn solid big full" data-plan-new>${ic('plus',20)} নতুন পাঠ পরিকল্পনা</button>
+      ${lpOnlineBlock(cls, s[0])}
       ${plans.length ? plans.map(p => { const [d,mo] = dayMon(p.date); return `<button class="plan" data-plan="${p.id}"><span class="date"><b>${esc(d)}</b><small>${esc(mo)}</small></span><span class="grow"><span class="t1" style="font-size:14px">${esc(p.title)}</span><span class="t2 clamp">${esc(p.outcomes || p.activities || '')}</span>${p.period?`<span class="st" style="background:#F1EAFA;color:#5B2F99">${esc(p.period)}</span>`:''}</span><span style="color:var(--mute);align-self:center">${ic('chev',20)}</span></button>`; }).join('')
         : `<div class="card empty"><span class="ib" style="background:#7C4DCC">${S(P.plan)}</span><p class="t2" style="font-size:14px;line-height:1.6">এই বিষয়ে এখনও কোনো পাঠ পরিকল্পনা নেই। ${lpLib(cls, s[0]).length ? 'নিচের নমুনা থেকে বেছে নিন বা' : 'উপরের বোতাম চেপে'} নতুন তৈরি করুন।</p></div>`}
       ${lpLib(cls, s[0]).length ? `<div class="top" style="margin-top:8px"><h2 style="font-size:17px">পাঠ্যবই অনুযায়ী নমুনা পরিকল্পনা</h2><span class="count">${bn(lpLib(cls, s[0]).length)}টি</span></div>
@@ -7406,6 +7435,8 @@ document.addEventListener('click', e => {
   // lesson plans
   if (ds.mmTab) { UI.lpTab = ds.mmTab; try { localStorage.setItem('shikkhok_lptab', ds.mmTab); } catch(e) {} return render(); }
   if (Object.keys(ds).some(k => /^mm[A-Z]/.test(k))) return mmClick(ds);
+  if ('lpPdfadd' in ds) return lpPdfAddSheet();
+  if ('lpPdfsave' in ds) return lpPdfSave();
   if (ds.lpClass) { UI.lpClass = ds.lpClass; UI.lpSubject = null; UI.mmSubject = null; return render(); }
   if ('lpSubject' in ds) { UI.lpSubject = ds.lpSubject || null; window.scrollTo(0,0); return render(); }
   if ('lpAddsub' in ds) return addSubjectSheet();
