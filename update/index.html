@@ -473,7 +473,7 @@ const P = {
 const ic = (k, sz=22) => S(P[k], `width="${sz}" height="${sz}"`);
 
 /* ---------- version & updates ---------- */
-const WEB_VERSION = '10.37';
+const WEB_VERSION = '10.38';
 const BR = window.AppBridge || null;
 let UPD = {state: BR ? 'idle' : 'webapp'};
 let updDismissed = false;
@@ -1246,6 +1246,59 @@ async function cfgFetch(force){
 }
 const waDigits = n => { let d = toEn(String(n || '')).replace(/\D/g, ''); if (/^01\d{9}$/.test(d)) d = '88' + d; else if (/^1\d{9}$/.test(d)) d = '880' + d; return d.length >= 10 ? d : ''; };
 const waShow = n => { const d = toEn(String(n || '')).replace(/\D/g, ''); return bn(/^8801\d{9}$/.test(d) ? '0' + d.slice(3) : d); };
+/* ===== v10.38: আমাদের অন্যান্য অ্যাপ — অ্যাডমিন যোগ করেন (mm সংগ্রহে sec:'app'), সবার হোম ও সেটিংসে দেখায় ===== */
+const APP_COLORS = ['#0B6E4F','#4F46E5','#B4235A','#C27C0E','#0E7490','#7C4DCC','#9A3412'];
+const promoApps = () => mmCache().items.filter(x => x.sec === 'app' && x.title && /^https?:\/\//i.test(x.url || '')).sort((a, b) => (a.order || 0) - (b.order || 0) || (b.at || 0) - (a.at || 0));
+const appKey = L => L.map(x => x.id).sort().join(',');
+function appLogo(x, sz=52){
+  const col = APP_COLORS[[...String(x.title)].reduce((s, c) => s + c.charCodeAt(0), 0) % APP_COLORS.length];
+  return x.logo && /^https:\/\//i.test(x.logo) ? `<img src="${esc(x.logo)}" alt="" style="width:${sz}px;height:${sz}px;border-radius:${sz * .26}px;object-fit:cover;flex:none;background:#fff;border:1px solid #E2E8F0" onerror="this.outerHTML='<span style=&quot;width:${sz}px;height:${sz}px;border-radius:${sz * .26}px;background:${col};color:#fff;display:grid;place-items:center;font-weight:700;font-size:${sz * .42}px;flex:none&quot;>${esc([...x.title][0] || '')}</span>'">`
+    : `<span style="width:${sz}px;height:${sz}px;border-radius:${sz * .26}px;background:${col};color:#fff;display:grid;place-items:center;font-weight:700;font-size:${sz * .42}px;flex:none">${esc([...String(x.title)][0] || '')}</span>`;
+}
+function appRow(x, admin){
+  return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #EEF2F6">${appLogo(x)}<div class="grow" style="min-width:0"><b style="font-size:15px">${esc(x.title)}</b>${x.desc ? `<div class="t2" style="font-size:13px;line-height:1.45">${esc(x.desc)}</div>` : ''}</div>
+    <a class="btn solid" href="${esc(x.url)}" target="_blank" rel="noopener" style="min-height:38px;padding:0 14px;font-size:13.5px;text-decoration:none;flex:none">ডাউনলোড</a>${admin ? `<button class="btn danger ghost" data-app-del="${esc(x.id)}" aria-label="মুছুন" style="flex:none">${ic('trash', 18)}</button>` : ''}</div>`;
+}
+/* হোমে: নতুন অ্যাপ এলে আবার দেখায়; ✕ দিলে লুকায় */
+function appsHomeCard(){
+  setTimeout(() => mmLoad(), 0);
+  const L = promoApps(); if (!L.length) return '';
+  let hid = ''; try { hid = localStorage.getItem('shikkhok_apps_hide') || ''; } catch(e) {}
+  if (hid === appKey(L)) return '';
+  return `<section class="sec" style="padding-bottom:6px"><div class="card" style="gap:2px;padding:12px 14px"><div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:15.5px">আমাদের অন্যান্য অ্যাপ</b><button class="btn ghost" data-app-hide aria-label="লুকান" style="min-height:30px;padding:0 8px;font-size:16px">✕</button></div>${L.slice(0, 3).map(x => appRow(x)).join('')}${L.length > 3 ? `<button class="btn ghost" data-go="settings" style="min-height:32px;font-size:13px">আরও ${bn(L.length - 3)}টি অ্যাপ — সেটিংসে দেখুন</button>` : ''}</div></section>`;
+}
+/* সেটিংসে: সবসময় পুরো তালিকা; অ্যাডমিন এখানেই যোগ/মুছতে পারেন */
+function appsSettingsCard(){
+  setTimeout(() => mmLoad(), 0);
+  const L = promoApps();
+  if (!L.length && !UI.isAdmin) return '';
+  return `<div class="card" style="gap:2px"><h2 style="font-size:16px">আমাদের অন্যান্য অ্যাপ</h2>${L.length ? L.map(x => appRow(x, UI.isAdmin)).join('') : '<p class="t2" style="font-size:13.5px">এখনো কোনো অ্যাপ যোগ করা হয়নি।</p>'}
+    ${UI.isAdmin ? `<button class="btn solid full" data-app-add style="margin-top:8px">${ic('plus', 20)} অ্যাপ যোগ করুন (সবার জন্য)</button>` : ''}</div>`;
+}
+function appAddSheet(){
+  openSheet(`<h2 style="font-size:18px">অ্যাপ যোগ করুন</h2><p class="t2" style="font-size:13px;margin:4px 0 10px">যোগ করলে সব শিক্ষকের অ্যাপের হোম ও সেটিংসে দেখা যাবে। অ্যাপ আপডেট লাগবে না।</p>
+    <div class="field"><label for="apN">অ্যাপের নাম</label><input id="apN" maxlength="40" placeholder="যেমন: সহজ গণিত অ্যাপ"></div>
+    <div class="field"><label for="apD">এক লাইনে কী কাজ করে</label><input id="apD" maxlength="90" placeholder="যেমন: শিক্ষার্থীদের জন্য মজার গণিত অনুশীলন"></div>
+    <div class="field"><label for="apU">ডাউনলোড লিংক</label><input id="apU" type="url" inputmode="url" placeholder="প্লে স্টোর, APK বা ওয়েবসাইটের লিংক (https://…)"></div>
+    <div class="field"><label for="apL">লোগোর ছবির লিংক (ঐচ্ছিক)</label><input id="apL" type="url" inputmode="url" placeholder="https://… (না দিলে নামের প্রথম অক্ষর দেখাবে)"></div>
+    <div class="field"><label for="apO">ক্রম (ঐচ্ছিক)</label><input id="apO" type="number" inputmode="numeric" placeholder="১ = সবার আগে"></div>
+    <button class="btn solid big full" data-app-save>যোগ করুন</button>`);
+}
+async function appSave(){
+  const g = id => ((document.getElementById(id) || {}).value || '').trim(), title = g('apN'), url = g('apU'), logo = g('apL');
+  if (!title) return toast('অ্যাপের নাম দিন');
+  if (!/^https?:\/\//i.test(url)) return toast('সঠিক ডাউনলোড লিংক দিন (https:// দিয়ে শুরু)');
+  if (logo && !/^https:\/\//i.test(logo)) return toast('লোগোর লিংক https:// দিয়ে শুরু হতে হবে');
+  const item = {sec:'app', title, desc:g('apD'), url, logo, order:parseInt(toEn(g('apO'))) || 0, at:Date.now()};
+  try { await fsPatch('mm/a' + Date.now().toString(36), item); closeSheet(); toast('অ্যাপ যোগ হয়েছে — সবার অ্যাপে দেখা যাবে'); mmLoad(true); }
+  catch(e) { toast(/PERMISSION/.test(e.message) ? 'অনুমতি নেই — অ্যাডমিন অ্যাকাউন্টে লগইন করুন' : 'যোগ করা যায়নি — ইন্টারনেট দেখুন'); }
+}
+function appClick(ds){
+  if ('appHide' in ds) { try { localStorage.setItem('shikkhok_apps_hide', appKey(promoApps())); } catch(e) {} toast('লুকানো হলো — সেটিংসে সবসময় দেখা যাবে'); return render(); }
+  if ('appAdd' in ds) return appAddSheet();
+  if ('appSave' in ds) return appSave();
+  if (ds.appDel) return confirmSheet('এই অ্যাপটি তালিকা থেকে মুছবেন?', 'সব শিক্ষকের অ্যাপ থেকে মুছে যাবে।', 'মুছুন', async () => { try { await fsReq('mm/' + ds.appDel, {method:'DELETE'}); toast('মুছে ফেলা হয়েছে'); mmLoad(true); } catch(e) { toast('মোছা যায়নি'); } });
+}
 function waCard(){
   const c = appCfg(), d = waDigits(c.whatsapp);
   if (!d) return UI.isAdmin ? `<section class="sec" style="padding-bottom:6px"><button class="lrow" data-go="admin"><span class="ib sm" style="background:#25D366">${WA_SVG}</span><span class="grow"><span class="t1">হোয়াটসঅ্যাপ নম্বর যোগ করুন</span><span class="t2">অ্যাডমিন প্যানেল থেকে নম্বর দিলে সবার অ্যাপের নিচে দেখাবে</span></span>${ic('chev',20)}</button></section>` : '';
@@ -1571,7 +1624,7 @@ function home(){
   <section class="sec" style="padding-bottom:20px" aria-label="আর্থিক ও অবসর সেবা">
     <div class="sech"><i style="background:#1F3A68"></i>আর্থিক ও অবসর সেবা</div>
     <div style="display:flex;flex-direction:column;gap:10px">${FEATURES_B.map(rowB).join('')}</div>
-  </section>${waCard()}<div style="height:14px"></div>`;
+  </section>${appsHomeCard()}${waCard()}<div style="height:14px"></div>`;
 }
 
 /* ---------- profile (teacher + school) ---------- */
@@ -2290,13 +2343,14 @@ let MM_BUSY = false;
 async function mmLoad(force){
   const c = mmCache();
   if (MM_BUSY || (!force && Date.now() - c.at < 3600e3 && c.items.length) || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  if (!force && Date.now() - (UI.mmTried || 0) < 600e3) return; UI.mmTried = Date.now();
   MM_BUSY = true; UI.mmLoading = true; if (location.hash.slice(1) === 'lesson-plan') softRender();
   let gh = null, fb = null;
   for (const u of MM_SRC) { try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300e3), {cache:'no-store'}); if (r.ok) { const j = await r.json(); gh = (j.items || j || []).map(x => Object.assign({src:'gh'}, x)); break; } } catch(e) {} }
   try { const r = await fetch(fsRoot('mm?pageSize=300')); if (r.ok) { const j = await r.json(); fb = (j.documents || []).map(d => Object.assign(fsObj(d.fields), {id:d.name.split('/').pop(), src:'fb'})); } } catch(e) {}
   if (gh || fb) { const items = [...(gh || c.items.filter(x => x.src === 'gh')), ...(fb || c.items.filter(x => x.src === 'fb'))]; try { localStorage.setItem(MM_KEY, JSON.stringify({at:Date.now(), items})); } catch(e) {} }
   else if (force) toast('অনলাইনের কনটেন্ট আনা যায়নি — ইন্টারনেট দেখুন');
-  MM_BUSY = false; UI.mmLoading = false; if (location.hash.slice(1) === 'lesson-plan') softRender();
+  MM_BUSY = false; UI.mmLoading = false; if (['lesson-plan', 'home', '', 'settings'].includes(location.hash.slice(1))) softRender();
 }
 const mmItems = (cls, sid) => mmCache().items.filter(x => x.sec !== 'lp' && String(x.cls) === String(cls) && (!sid || x.subj === sid));
 /* v10.37: অ্যাডমিনের দেওয়া অনলাইন পাঠ পরিকল্পনা (PDF) — mm সংগ্রহেই থাকে, sec:'lp' চিহ্নসহ; সব শিক্ষকের অ্যাপে আসে */
@@ -4077,6 +4131,7 @@ function settings(){
       <p class="t2" style="font-size:14px;line-height:1.6">শিক্ষক, শিক্ষার্থী, হাজিরা, পাঠ পরিকল্পনা, কমিটি ও প্রোফাইলের সব তথ্য মুছে অ্যাপ শুরুর অবস্থায় ফিরবে।</p>
       <button class="btn danger big full" data-reset>${ic('trash',20)} সব তথ্য মুছুন</button>
     </div>
+    ${appsSettingsCard()}
     ${waCard().replace('class="sec" style="padding-bottom:6px"', 'style="display:block"')}
     <p class="hint" style="text-align:center">প্রাথমিক শিক্ষক অ্যাপ · সংস্করণ ${bn(appInfo().content || WEB_VERSION)}</p>
   </div>`;
@@ -7434,6 +7489,7 @@ document.addEventListener('click', e => {
     return confirmSheet('প্রোফাইল মুছবেন?', 'এই শিক্ষার্থীর সব তথ্য স্থায়ীভাবে মুছে যাবে।', 'মুছুন', () => { DB.students = DB.students.filter(x => x.id !== id); setPhoto(id, null); if (save()) toast('প্রোফাইল মুছে ফেলা হয়েছে'); }); }
   // lesson plans
   if (ds.mmTab) { UI.lpTab = ds.mmTab; try { localStorage.setItem('shikkhok_lptab', ds.mmTab); } catch(e) {} return render(); }
+  if (Object.keys(ds).some(k => /^app[A-Z]/.test(k))) return appClick(ds);
   if (Object.keys(ds).some(k => /^mm[A-Z]/.test(k))) return mmClick(ds);
   if ('lpPdfadd' in ds) return lpPdfAddSheet();
   if ('lpPdfsave' in ds) return lpPdfSave();
